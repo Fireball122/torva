@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <color name="torva_bg">#080A0C</color>
+    <color name="torva_accent">#8FD3F4</color>
+    <color name="torva_text">#E9EFF3</color>
+
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/torva_bg</item>
+        <item name="android:colorAccent">@color/torva_accent</item>
+        <item name="android:statusBarColor">@color/torva_bg</item>
+        <item name="android:navigationBarColor">@color/torva_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+
+    <style name="AppTheme.Fullscreen" parent="AppTheme">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+</resources>

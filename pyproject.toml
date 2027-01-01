@@ -1,0 +1,19 @@
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["server/tests"]
+asyncio_default_fixture_loop_scope = "function"
+
+# Project lint rules. A user-level ruff config on some hosts is much stricter (about 300 style findings), so the
+# project pins its own: real errors only. Run `ruff check server scripts` (ruff reads this file by default).
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["server/static", "ui-src", "android-launcher", "data", ".venv", ".ui-build"]
+
+[tool.ruff.lint]
+# F: pyflakes (unused imports and names, undefined names). E9: syntax errors. B: likely bugs.
+select = ["F", "E9", "B006", "B008", "B010", "B015", "B018", "B023", "B904"]
+ignore = ["B008"]  # FastAPI uses Depends() and Query() as defaults
+
+[tool.ruff.lint.per-file-ignores]
+"server/tests/*" = ["B018", "B015"]

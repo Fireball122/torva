@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torva Dev Console</title>
+<style>
+  :root {
+    --bg: #07080A; --panel: #16181D; --panel2: #1E2128; --line: #2A2E37;
+    --text: #E8EAEE; --muted: #8A90A0; --accent: #7CC4FA; --good: #6FD39B; --bad: #F2786B; --warn: #F7B28B;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 18px; border-bottom: 1px solid var(--line); background: #0B0C0F; position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 15px; margin: 0; letter-spacing: .04em; }
+  header h1 span { color: var(--accent); }
+  .grow { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.good { background: var(--good); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
+  .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-size: 13px; }
+  .switch input { appearance: none; width: 34px; height: 20px; border-radius: 999px; background: #2A2E37; position: relative; cursor: pointer; transition: background .15s; margin: 0; }
+  .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #cfd3db; transition: transform .15s; }
+  .switch input:checked { background: var(--accent); }
+  .switch input:checked::after { transform: translateX(14px); background: #07202f; }
+  main { max-width: 1500px; margin: 0 auto; padding: 16px 18px 40px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  select, input[type=text], textarea { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; }
+  textarea { width: 100%; font-family: var(--mono); font-size: 12.5px; resize: vertical; min-height: 150px; }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: #3b4150; background: #242833; }
+  button.primary { background: var(--accent); color: #06202f; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: default; }
+  .stage-box { background: #000; border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; justify-content: center; overflow: hidden; }
+  .stage-outer { position: relative; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px #20242c; }
+  #preview { border: 0; background: #000; transform-origin: top left; position: absolute; top: 0; left: 0; }
+  .tabs { display: flex; gap: 4px; margin: 18px 0 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tab { border: 0; border-radius: 8px 8px 0 0; background: transparent; color: var(--muted); padding: 9px 16px; }
+  .tab.active { background: var(--panel); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+  .panel { display: none; background: var(--panel); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; padding: 16px; }
+  .panel.active { display: block; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0 12px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+  h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 2px 0 8px; }
+  .banner { border: 1px solid var(--line); background: var(--panel2); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+  .banner.off { border-color: #5a3a34; }
+  .banner.on { border-color: #2f5a44; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 4px 8px; border-bottom: 1px solid #20232a; vertical-align: top; }
+  td.mono, .mono { font-family: var(--mono); font-size: 12px; }
+  #log-body td:nth-child(-n+4) { white-space: nowrap; }
+  #log-body td:last-child { word-break: break-all; }
+  .log-wrap { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .log-wrap tr:hover td { background: #1a1d24; cursor: pointer; }
+  .in { color: var(--accent); } .out { color: var(--good); }
+  pre { margin: 0; padding: 10px; background: #0f1115; border: 1px solid var(--line); border-radius: 8px; overflow: auto; max-height: 420px; font: 12px/1.45 var(--mono); }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line); padding: 8px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9; }
+  .toast.show { opacity: 1; }
+  .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+  .vcard { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .vcard.fav { border-color: #6b5a2a; }
+  .vcard .vname { font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .vcard .vmeta { color: var(--muted); font-size: 12px; }
+  .vcard .vbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .vcard button.small, .small { padding: 3px 8px; font-size: 12px; }
+  button.star.on { color: #F7D26B; border-color: #6b5a2a; }
+  .verr { color: var(--bad); font-size: 13px; min-height: 18px; margin: 6px 0; }
+  .picks { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  .pick { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TORVA <span>DEV CONSOLE</span></h1>
+  <span class="pill"><span class="dot" id="dot-server"></span><span id="host">connecting</span></span>
+  <span class="pill" title="UI build hash the preview is running">ui <span class="mono" id="hash">-</span></span>
+  <span class="pill" id="pill-display"><span class="dot" id="dot-display"></span><span id="display-state">preview not connected</span></span>
+  <span class="grow"></span>
+  <label class="switch" title="Reload the preview whenever a new UI build is synced"><input type="checkbox" id="auto-reload" checked> Auto-reload on build</label>
+  <label class="switch" title="Lets typed queries reach the language model (shared with the display)"><input type="checkbox" id="ai-switch"> AI</label>
+</header>
+
+<main>
+  <div class="toolbar">
+    <select id="size" title="Preview size">
+      <option value="960x480">Echo Show 5 (960x480)</option>
+      <option value="800x480">800x480</option>
+      <option value="1024x600">1024x600</option>
+      <option value="1280x800">Echo Show 8 / 10 (1280x800)</option>
+    </select>
+    <select id="zoom" title="Zoom">
+      <option value="fit">Fit width</option>
+      <option value="0.5">50%</option><option value="0.75">75%</option>
+      <option value="1">100%</option><option value="1.25">125%</option>
+    </select>
+    <button id="btn-reload">Reload</button>
+    <button id="btn-hard">Hard reload</button>
+    <button id="btn-open">Open full screen</button>
+    <span class="grow"></span>
+    <span class="hint" id="stage-note"></span>
+  </div>
+  <div class="stage-box"><div class="stage-outer" id="outer"><iframe id="preview" title="Torva display preview" allow="autoplay"></iframe></div></div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-tab="control">Control</button>
+    <button class="tab" data-tab="cards">Cards</button>
+    <button class="tab" data-tab="frames">Frames</button>
+    <button class="tab" data-tab="ask">Ask</button>
+    <button class="tab" data-tab="tools">Tools</button>
+    <button class="tab" data-tab="log">Log</button>
+    <button class="tab" data-tab="system">System</button>
+    <button class="tab" data-tab="voices">Voices</button>
+  </div>
+
+  <section class="panel active" id="p-control">
+    <div class="grid2">
+      <div>
+        <h3>Eyes (instant, in the preview)</h3>
+        <div class="row" id="eye-states"></div>
+        <h3>Emotes</h3>
+        <div class="row" id="emotes"></div>
+        <h3>Screen</h3>
+        <div class="row">
+          <button id="b-ambient">Enter ambient</button><button id="b-ambient-off">Exit ambient</button>
+          <button id="b-toast">Toast</button>
+        </div>
+        <h3>Theme</h3>
+        <div class="row"><select id="theme"></select><span class="hint">Preview only, the saved theme on any real display is not touched.</span></div>
+        <h3>Simulate voice</h3>
+        <div class="row"><button id="b-sim-listen">Listening (fake mic)</button><button id="b-sim-speak">Speaking (fake voice)</button><button id="b-sim-think">Thinking</button><button id="b-sim-idle">Idle</button></div>
+        <h3>Eye tuning (live, saved in this browser)</h3>
+        <div id="tune"></div>
+        <div class="row"><label class="switch"><input type="checkbox" id="tune-indicator" checked> Voice indicator under the eyes</label>
+          <button id="b-tune-reset">Reset</button><button id="b-tune-copy">Copy values</button></div>
+      </div>
+      <div>
+        <h3>Scenarios (full frame sequence from the server)</h3>
+        <div class="row"><input type="text" id="sc-prompt" value="What's the weather?" style="flex:1;min-width:200px"></div>
+        <div class="row"><input type="text" id="sc-reply" value="Bit cold out there. Twenty degrees and overcast." style="flex:1;min-width:200px">
+          <select id="sc-emote"></select></div>
+        <div class="row"><button class="primary" id="b-turn">Play voice turn</button>
+          <button id="b-timer">Timer fired</button><button id="b-alarm">Alarm fired</button>
+          <button id="b-ha">Home alert</button><button id="b-err">Error toast</button>
+          <button id="b-cancel">Cancel</button></div>
+        <div class="hint">Scenarios go through the real websocket path (server to preview), so they exercise the same code as a live turn. Audio is not generated here.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-cards">
+    <div class="grid2">
+      <div>
+        <h3>Sample cards</h3>
+        <div class="row" id="sample-cards"></div>
+        <h3>Live card from a tool</h3>
+        <div class="row"><select id="live-card"></select><button id="b-live-load">Load into editor</button><button id="b-live-show">Show now</button></div>
+        <div class="hint">Live cards call the real tool on this dev server. Home Assistant is off here, so Home shows what is reachable.</div>
+      </div>
+      <div>
+        <h3>Card JSON</h3>
+        <textarea id="card-json" spellcheck="false" placeholder="Pick a card, edit the JSON, then Show."></textarea>
+        <div class="row"><button class="primary" id="b-card-show">Show in preview (direct)</button>
+          <button id="b-card-push">Send through server</button><button id="b-card-clear">Close card</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-frames">
+    <div class="grid2">
+      <div>
+        <h3>Preset frames</h3>
+        <div class="row"><select id="preset"></select><button id="b-preset-load">Load</button></div>
+        <h3>Target</h3>
+        <div class="row"><input type="text" id="target" value="dev-preview" style="width:200px">
+          <span class="hint">Display id on this dev server. Leave it as dev-preview.</span></div>
+      </div>
+      <div>
+        <h3>Frame JSON</h3>
+        <textarea id="frame-json" spellcheck="false">{"type":"state","mode":"awake","phase":"listening"}</textarea>
+        <div class="row"><button class="primary" id="b-frame-send">Send frame</button><span class="hint" id="frame-result"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-ask">
+    <div class="banner" id="ai-banner"></div>
+    <div class="row"><input type="text" id="ask-text" placeholder="Ask Torva something" style="flex:1;min-width:260px">
+      <button class="primary" id="b-ask">Ask</button></div>
+    <div class="row" id="ask-chips"></div>
+    <div class="hint">Typed here, it runs through the preview exactly like the Ask box in the menu drawer. Simple requests (time, timers, lists) work with AI off.</div>
+  </section>
+
+  <section class="panel" id="p-tools">
+    <div class="grid2">
+      <div>
+        <h3>Tool</h3>
+        <div class="row"><select id="tool-name" style="min-width:220px"></select></div>
+        <div class="hint" id="tool-desc"></div>
+        <h3>Arguments (JSON)</h3>
+        <textarea id="tool-args" spellcheck="false" style="min-height:90px">{}</textarea>
+        <div class="row"><button class="primary" id="b-tool-run">Run</button>
+          <label class="switch"><input type="checkbox" id="tool-push" checked> Show card in preview</label></div>
+      </div>
+      <div><h3>Result</h3><pre id="tool-result">Nothing run yet.</pre></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-log">
+    <div class="row">
+      <input type="text" id="log-filter" placeholder="Filter by type or text" style="min-width:240px">
+      <label class="switch"><input type="checkbox" id="log-pause"> Pause</label>
+      <button id="log-clear">Clear</button><span class="hint" id="log-count"></span>
+    </div>
+    <div class="log-wrap"><table><thead><tr><th>Time</th><th>Dir</th><th>Display</th><th>Type</th><th>Frame</th></tr></thead><tbody id="log-body"></tbody></table></div>
+    <div class="hint">Click a row to load it into the Frames tab. in = preview to server, out = server to preview.</div>
+  </section>
+
+  <section class="panel" id="p-system">
+    <div class="grid2">
+      <div><h3>Instance</h3><table id="sys-table"></table>
+        <h3 style="margin-top:14px">Health</h3><pre id="sys-health">loading</pre></div>
+      <div><h3>Config (secrets masked)</h3>
+        <div class="row"><input type="text" id="cfg-filter" placeholder="Filter lines" style="min-width:220px"></div>
+        <pre id="sys-config">loading</pre></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-voices">
+    <div class="hint">Listen to Kokoro voices, star favourites, and pick one per personality. Audio plays in this browser only; nothing is sent to the Echo.</div>
+    <div class="row">
+      <select id="v-phrase"></select>
+      <input type="text" id="v-text" maxlength="300" placeholder="Or type your own phrase" style="min-width:280px;flex:1">
+      <label class="hint">Speed <input type="range" id="v-speed" min="0.7" max="1.3" step="0.02" value="1.0"> <span id="v-speed-n">1.00</span></label>
+      <select id="v-accent"><option value="all">All accents</option><option value="british">British</option><option value="american">American</option></select>
+      <select id="v-gender"><option value="all">All genders</option><option value="female">Female</option><option value="male">Male</option></select>
+      <button id="v-playfav">Play all favourites</button>
+      <button id="v-stop">Stop</button>
+    </div>
+    <div class="verr" id="v-err"></div>
+    <h3>Blend two voices</h3>
+    <div class="row">
+      <select id="v-ba"></select> <select id="v-bb"></select>
+      <label class="hint">Weight of first <input type="range" id="v-bw" min="0.1" max="0.9" step="0.05" value="0.5"> <span id="v-bw-n">0.50</span></label>
+      <button id="v-blend-play" class="small play">Play blend</button>
+      <span id="v-blend-sets"></span>
+    </div>
+    <h3>Current picks</h3>
+    <div class="picks" id="v-picks"></div>
+    <div class="row"><button class="primary" id="v-save">Save picks</button></div>
+    <h3>Voices</h3>
+    <div class="vgrid" id="v-grid"></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="/static/demo-data.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const preview = $("#preview");
+  const PREVIEW_ID = "dev-preview";
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("torvadev." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem("torvadev." + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
+  };
+  let info = null;
+  let lastHash = null;
+  let logAfter = 0;
+  let logRows = [];
+
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+  async function api(path, body) {
+    const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    const res = await fetch(path, opts);
+    if (!res.ok) { let d = res.statusText; try { d = (await res.json()).detail || d; } catch (e) { /* not json */ } throw new Error(d); }
+    return res.json();
+  }
+  const pw = () => { try { return preview.contentWindow; } catch (e) { return null; } };
+  const app = () => { const w = pw(); return w && w.TorvaApp ? w.TorvaApp : null; };
+  function needApp() { const a = app(); if (!a) toast("Preview is still loading"); return a; }
+  const mk = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+  function pushFrame(frame, target) {
+    return api("/api/dev/push", { frame, device_id: target || PREVIEW_ID });
+  }
+
+  // ------------------------------------------------------------------ stage
+  function layoutStage() {
+    const [w, h] = $("#size").value.split("x").map(Number);
+    const box = $(".stage-box");
+    const avail = box.clientWidth - 28;
+    const z = $("#zoom").value;
+    const s = z === "fit" ? Math.min(1.25, avail / w) : Math.min(Number(z), avail / w);
+    preview.style.width = w + "px"; preview.style.height = h + "px";
+    preview.style.transform = "scale(" + s + ")";
+    const outer = $("#outer"); outer.style.width = Math.round(w * s) + "px"; outer.style.height = Math.round(h * s) + "px";
+    $("#stage-note").textContent = w + "x" + h + " at " + Math.round(s * 100) + "%";
+  }
+  function loadPreview(hard) {
+    preview.src = "/?device_id=" + PREVIEW_ID + "&dev=1&_=" + Date.now();
+    if (hard) { try { pw() && pw().location.reload(true); } catch (e) { /* same as src change */ } }
+  }
+  $("#size").value = store.get("size", "960x480");
+  $("#zoom").value = store.get("zoom", "fit");
+  $("#size").onchange = () => { store.set("size", $("#size").value); layoutStage(); };
+  $("#zoom").onchange = () => { store.set("zoom", $("#zoom").value); layoutStage(); };
+  $("#btn-reload").onclick = () => loadPreview(false);
+  $("#btn-hard").onclick = () => loadPreview(true);
+  $("#btn-open").onclick = () => window.open("/?device_id=" + PREVIEW_ID, "_blank");
+  window.addEventListener("resize", layoutStage);
+  preview.addEventListener("load", () => setTimeout(() => { refreshDisplayState(); applyTune(); }, 700));
+
+  // ------------------------------------------------------------------- tabs
+  function showTab(name) {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "p-" + name));
+    store.set("tab", name);
+    if (name === "system") loadSystem();
+    if (name === "voices") loadVoices();
+  }
+  $("#tabs").addEventListener("click", (e) => { const t = e.target.closest(".tab"); if (t) showTab(t.dataset.tab); });
+
+  // ----------------------------------------------------------------- voices
+  const PERSONAS = ["straight", "relaxed", "wild"];
+  const PHRASES = [
+    ["Straight", "It's twenty degrees and overcast. Take a coat."],
+    ["Relaxed", "Right, that's sorted. Anything else, or shall I leave you in peace?"],
+    ["Wild", "Honestly? They are charging you more for the same thing and hoping you will not notice."],
+    ["Alert", "Your timer is done."],
+    ["Numbers", "Turn left in four hundred feet, then merge onto Interstate fifteen."],
+  ];
+  const voiceState = { voices: [], favorites: [], personas: {}, loaded: false, busy: false };
+  const vAudio = new Audio();
+  PHRASES.forEach(([n, t]) => $("#v-phrase").appendChild(new Option(n + ": " + t, t)));
+  const vSpeed = () => Number($("#v-speed").value);
+  const vText = () => ($("#v-text").value.trim() || $("#v-phrase").value).slice(0, 300);
+  $("#v-speed").oninput = () => { $("#v-speed-n").textContent = vSpeed().toFixed(2); };
+  $("#v-bw").oninput = () => { $("#v-bw-n").textContent = Number($("#v-bw").value).toFixed(2); };
+  function vError(msg) { $("#v-err").textContent = msg || ""; }
+  function vSetBusy(b) { voiceState.busy = b; document.querySelectorAll("#p-voices .play").forEach((x) => { x.disabled = b; }); $("#v-playfav").disabled = b; }
+  async function vPlay(spec) {
+    vError(""); vAudio.pause(); vSetBusy(true);
+    try {
+      const res = await fetch("/api/dev/voice/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: vText(), voice: spec, speed: Math.round(vSpeed() * 100) / 100 }) });
+      if (!res.ok) {
+        if (res.status === 502 || res.status === 503) vError("The Torva server is not answering previews");
+        else { let d = res.statusText; try { d = (await res.json()).detail || d; } catch (e) { /* not json */ } vError(String(d)); }
+        return false;
+      }
+      const url = URL.createObjectURL(await res.blob());
+      vAudio.src = url;
+      await new Promise((resolve) => { vAudio.onended = resolve; vAudio.onerror = resolve; vAudio.onpause = resolve; vAudio.play().catch(resolve); });
+      URL.revokeObjectURL(url);
+      return true;
+    } catch (e) { vError("Preview failed: " + e.message); return false; }
+    finally { vSetBusy(false); }
+  }
+  function vSetPick(pid, spec) {
+    voiceState.personas[pid] = { voice: spec, speed: Math.round(vSpeed() * 100) / 100 };
+    renderPicks(); toast("Set " + pid + " to " + spec);
+  }
+  function setButtons(spec) {
+    const wrap = mk("span");
+    PERSONAS.forEach((pid) => {
+      const b = mk("button", "Set " + pid[0].toUpperCase() + pid.slice(1), "small"); b.onclick = () => vSetPick(pid, spec());
+      wrap.appendChild(b); wrap.appendChild(document.createTextNode(" "));
+    });
+    return wrap;
+  }
+  function renderPicks() {
+    const box = $("#v-picks"); box.textContent = "";
+    PERSONAS.forEach((pid) => {
+      const p = voiceState.personas[pid];
+      box.appendChild(mk("span", pid + ": " + (p ? p.voice + " at " + Number(p.speed).toFixed(2) : "not set"), "pick"));
+    });
+  }
+  function blendSpec() {
+    const w = Math.round(Number($("#v-bw").value) * 100) / 100;
+    return $("#v-ba").value + ":" + w + "+" + $("#v-bb").value + ":" + Math.round((1 - w) * 100) / 100;
+  }
+  function renderVoices() {
+    const grid = $("#v-grid"); grid.textContent = "";
+    const acc = $("#v-accent").value, gen = $("#v-gender").value;
+    voiceState.voices.filter((v) => (acc === "all" || v.accent === acc) && (gen === "all" || v.gender === gen)).forEach((v) => {
+      const fav = voiceState.favorites.includes(v.id);
+      const card = mk("div", null, "vcard" + (fav ? " fav" : ""));
+      const head = mk("div", null, "vname"); head.appendChild(mk("span", v.id));
+      const star = mk("button", fav ? "Starred" : "Star", "small star" + (fav ? " on" : ""));
+      star.onclick = () => {
+        const i = voiceState.favorites.indexOf(v.id);
+        if (i >= 0) voiceState.favorites.splice(i, 1); else voiceState.favorites.push(v.id);
+        renderVoices();
+      };
+      head.appendChild(star); card.appendChild(head);
+      card.appendChild(mk("div", v.accent + ", " + v.gender, "vmeta"));
+      const btns = mk("div", null, "vbtns");
+      const play = mk("button", "Play", "small play"); play.onclick = () => vPlay(v.id); btns.appendChild(play);
+      card.appendChild(btns); card.appendChild(setButtons(() => v.id));
+      grid.appendChild(card);
+    });
+  }
+  $("#v-accent").onchange = renderVoices; $("#v-gender").onchange = renderVoices;
+  $("#v-blend-play").onclick = () => vPlay(blendSpec());
+  $("#v-blend-sets").appendChild(setButtons(blendSpec));
+  let vStopped = false;
+  $("#v-stop").onclick = () => { vStopped = true; vAudio.pause(); vError(""); };
+  $("#v-playfav").onclick = async () => {
+    vStopped = false;
+    for (const id of voiceState.favorites.slice()) {
+      const ok = await vPlay(id); if (!ok || vStopped) break;
+      await new Promise((r) => setTimeout(r, 600));
+    }
+  };
+  $("#v-save").onclick = async () => {
+    try { await api("/api/dev/voice/picks", { favorites: voiceState.favorites, personas: voiceState.personas }); toast("Picks saved"); }
+    catch (e) { vError("Save failed: " + e.message); }
+  };
+  async function loadVoices() {
+    if (voiceState.loaded) return;
+    try {
+      const picks = await api("/api/dev/voice/picks");
+      voiceState.favorites = picks.favorites || []; voiceState.personas = picks.personas || {};
+    } catch (e) { /* no picks yet */ }
+    renderPicks();
+    try {
+      const res = await api("/api/dev/voice/voices");
+      voiceState.voices = res.voices || [];
+      [$("#v-ba"), $("#v-bb")].forEach((sel, i) => {
+        sel.textContent = ""; voiceState.voices.forEach((v) => sel.appendChild(new Option(v.id, v.id)));
+        if (voiceState.voices[i]) sel.selectedIndex = i;
+      });
+      voiceState.loaded = true; vError(""); renderVoices();
+    } catch (e) { vError("The Torva server is not answering previews"); }
+  }
+
+  // ---------------------------------------------------------------- control
+  const EYE_STATES = ["idle", "listening", "thinking", "speaking", "sleeping"];
+  EYE_STATES.forEach((s) => {
+    const b = mk("button", s); b.onclick = () => { const a = needApp(); if (a) a.rig.setState(s); };
+    $("#eye-states").appendChild(b);
+  });
+  function fillEmotes() {
+    const list = (pw() && pw().TorvaEyeEmotes) || ["happy", "love", "wink", "alert", "curious", "skeptical", "confused"];
+    $("#emotes").textContent = ""; $("#sc-emote").textContent = "";
+    $("#sc-emote").appendChild(new Option("no emote", ""));
+    list.forEach((n) => {
+      const b = mk("button", n); b.onclick = () => { const a = needApp(); if (a) a.rig.emote(n, 2400); };
+      $("#emotes").appendChild(b); $("#sc-emote").appendChild(new Option(n, n));
+    });
+  }
+  $("#b-ambient").onclick = () => { const a = needApp(); if (a) a.enterAmbient(); };
+  $("#b-ambient-off").onclick = () => { const a = needApp(); if (a) a.exitAmbient(); };
+  $("#b-toast").onclick = () => { const a = needApp(); if (a) a.toast("This is a toast message"); };
+  $("#theme").onchange = () => pushFrame({ type: "theme", name: $("#theme").value }).catch((e) => toast(e.message));
+
+  // Eye tuning: values go straight to the rig in the preview and are re-applied after every reload.
+  const TUNE_DEFS = [["size", "Eye size", 0.7, 1.4, 0.01], ["energy", "Idle energy", 0, 1.6, 0.05], ["speed", "Tempo", 0.6, 1.5, 0.05], ["glow", "Glow", 0.6, 1.4, 0.05]];
+  const TUNE_DEFAULT = { size: 1, energy: 1, speed: 1, glow: 1, indicator: true };
+  let tune = Object.assign({}, TUNE_DEFAULT, store.get("eyetune", {}));
+  function applyTune() { const a = app(); if (a && a.rig.setTune) a.rig.setTune(tune); }
+  function buildTune() {
+    const host = $("#tune"); host.textContent = "";
+    TUNE_DEFS.forEach(([key, label, lo, hi, step]) => {
+      const row = mk("div", null, "row");
+      const name = mk("span", label); name.style.width = "90px";
+      const input = document.createElement("input"); input.type = "range"; input.min = lo; input.max = hi; input.step = step; input.value = tune[key]; input.style.flex = "1";
+      const val = mk("span", Number(tune[key]).toFixed(2), "mono"); val.style.width = "44px";
+      input.oninput = () => { tune[key] = Number(input.value); val.textContent = tune[key].toFixed(2); store.set("eyetune", tune); applyTune(); };
+      row.append(name, input, val); host.appendChild(row);
+    });
+    $("#tune-indicator").checked = !!tune.indicator;
+  }
+  $("#tune-indicator").onchange = () => { tune.indicator = $("#tune-indicator").checked; store.set("eyetune", tune); applyTune(); };
+  $("#b-tune-reset").onclick = () => { tune = Object.assign({}, TUNE_DEFAULT); store.set("eyetune", tune); buildTune(); applyTune(); };
+  $("#b-tune-copy").onclick = async () => { const text = JSON.stringify(tune); try { await navigator.clipboard.writeText(text); toast("Copied " + text); } catch (e) { toast(text); } };
+  buildTune();
+
+  // Voice simulation: drives the rig the way a real turn would, without a microphone or audio.
+  let simRaf = 0;
+  function stopSim() { cancelAnimationFrame(simRaf); simRaf = 0; const a = app(); if (a) a.rig.setAudioLevel(0); }
+  function setPhase(a, phase) { a.state.phase = phase; a.rig.setState(phase); if (a.syncStageMode) a.syncStageMode(); }
+  $("#b-sim-listen").onclick = () => {
+    const a = needApp(); if (!a) return; stopSim(); setPhase(a, "listening");
+    const t0 = performance.now();
+    const loop = () => {
+      const t = (performance.now() - t0) / 1000;
+      a.rig.setAudioLevel(Math.min(1, Math.max(0, Math.sin(t * 3.1)) * (0.5 + 0.4 * Math.sin(t * 1.3))));
+      if (t < 9) simRaf = requestAnimationFrame(loop); else a.rig.setAudioLevel(0);
+    };
+    loop();
+  };
+  $("#b-sim-speak").onclick = () => { const a = needApp(); if (!a) return; stopSim(); setPhase(a, "speaking"); a.rig.feedSpeech($("#sc-reply").value || "Bit cold out there. Twenty degrees and overcast."); };
+  $("#b-sim-think").onclick = () => { const a = needApp(); if (!a) return; stopSim(); setPhase(a, "thinking"); };
+  $("#b-sim-idle").onclick = () => { const a = needApp(); if (!a) return; stopSim(); setPhase(a, "idle"); };
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let turnToken = 0;
+  async function playTurn() {
+    const token = ++turnToken;
+    const prompt = $("#sc-prompt").value.trim() || "Hello";
+    const reply = $("#sc-reply").value.trim() || "Hello there.";
+    const emote = $("#sc-emote").value;
+    const gen = ((app() && app().state && app().state.generationId) || 0) + 1;
+    const steps = [
+      [0, { type: "wake" }],
+      [500, { type: "state", mode: "awake", phase: "listening", generation_id: gen }],
+      [900, { type: "partial_transcript", text: prompt.split(" ").slice(0, Math.max(1, Math.ceil(prompt.split(" ").length / 2))).join(" ") }],
+      [1500, { type: "transcript", text: prompt, generation_id: gen }],
+      [2600, { type: "state", mode: "awake", phase: "thinking", generation_id: gen }],
+      [3600, { type: "state", mode: "awake", phase: "speaking", generation_id: gen }],
+      [3700, Object.assign({ type: "tts_chunk", text: reply, generation_id: gen }, emote ? { emote } : {})],
+      [3900 + Math.min(4000, reply.length * 45), Object.assign({ type: "tts_done", generation_id: gen }, emote ? { emote } : {})],
+    ];
+    let t0 = 0;
+    for (const [at, frame] of steps) {
+      await wait(at - t0); t0 = at;
+      if (token !== turnToken) return;
+      try { await pushFrame(frame); } catch (e) { toast(e.message); return; }
+    }
+    await wait(1200);
+    if (token === turnToken) pushFrame({ type: "state", mode: "home", phase: "idle", generation_id: gen }).catch(() => {});
+  }
+  $("#b-turn").onclick = playTurn;
+  $("#b-cancel").onclick = () => { turnToken++; pushFrame({ type: "cancelled" }).then(() => pushFrame({ type: "state", mode: "home", phase: "idle" })).catch((e) => toast(e.message)); };
+  $("#b-timer").onclick = () => pushFrame({ type: "timer_fired", timer: { id: "dev1", kind: "timer", label: "Tea" }, speech: "Your tea timer is done." }).catch((e) => toast(e.message));
+  $("#b-alarm").onclick = () => pushFrame({ type: "timer_fired", timer: { id: "dev2", kind: "alarm", label: "Wake up" }, speech: "It is seven o'clock." }).catch((e) => toast(e.message));
+  $("#b-ha").onclick = () => pushFrame({ type: "ha_alert", title: "Front door", message: "Someone is at the door." }).catch((e) => toast(e.message));
+  $("#b-err").onclick = () => pushFrame({ type: "error", message: "Something went wrong." }).catch((e) => toast(e.message));
+
+  // ------------------------------------------------------------------ cards
+  const D = window.TORVA_DEMO_DATA || {};
+  const SAMPLES = { weather: D.weather, directions: D.directions, recipe: D.recipeBase, briefing: D.briefing, home: D.homeBase, sports: D.sports };
+  (function addFixtures() {
+    const now = Date.now() / 1000;
+    const art = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b6fe0"/><stop offset="1" stop-color="#7b2fa8"/></linearGradient></defs><rect width="240" height="240" fill="url(#g)"/><circle cx="170" cy="70" r="46" fill="none" stroke="#ffffff55" stroke-width="10"/><path d="M96 168V86l56-12v76" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/><circle cx="78" cy="170" r="18" fill="#fff"/><circle cx="134" cy="158" r="18" fill="#fff"/></svg>');
+    SAMPLES.timer = { type: "timer", timers: [
+      { id: "t1", label: "Garlic Butter Pasta step 2", kind: "timer", total_seconds: 540, remaining_seconds: 386, fire_at: now + 386 },
+      { id: "t2", label: "Tea", kind: "timer", total_seconds: 300, remaining_seconds: 90, fire_at: now + 90 },
+      { id: "t3", label: "Roast vegetables", kind: "timer", total_seconds: 1800, remaining_seconds: 1259, fire_at: now + 1259 } ],
+      alarms: [{ id: "a1", label: "Wake up", kind: "alarm", repeat_daily: true, total_seconds: 52000, remaining_seconds: 52000, fire_at: now + 52000 }],
+      reminders: [{ id: "r1", label: "Take out the trash", kind: "reminder", total_seconds: 7200, remaining_seconds: 7200, fire_at: now + 7200 }] };
+    SAMPLES.music = { type: "music", online: true, playing: true, paused: false, title: "All The Right Moves", artist: "OneRepublic", album: "Waking Up", device: "Echo Show 5",
+      duration_seconds: 265, position_seconds: 54, updated: now, art_url: art, queue: [
+        { id: "q1", title: "All The Right Moves", artist: "OneRepublic" }, { id: "q2", title: "Lover Girl", artist: "Laufey" },
+        { id: "q3", title: "You Can't Hurry Love", artist: "Phil Collins" }, { id: "q4", title: "Come and Get Your Love", artist: "Redbone" },
+        { id: "q5", title: "September", artist: "Earth, Wind & Fire" } ] };
+    SAMPLES.lists = { type: "lists", groceries: [
+      { id: "g1", name: "Milk", qty: "1 gal", done: false }, { id: "g2", name: "Eggs", qty: "dozen", done: false }, { id: "g3", name: "Coffee beans", qty: "12 oz", done: true },
+      { id: "g4", name: "Sourdough bread", qty: "1 loaf", done: false }, { id: "g5", name: "Apples", qty: "3", done: false }, { id: "g6", name: "Spaghetti", qty: "2 boxes", done: false },
+      { id: "g7", name: "Olive oil", qty: "1 bottle", done: false }, { id: "g8", name: "Tomatoes", qty: "4", done: false } ],
+      reminders: { today: [{ id: "r1", title: "Call the dentist", due: "4:30 PM", completed: false }, { id: "r2", title: "Pick up the parcel", due: "6:00 PM", completed: false }, { id: "r3", title: "Water the plants", due: "8:00 PM", completed: false }],
+        upcoming: [{ id: "r4", title: "Pay the water bill", due: "Fri", completed: false }, { id: "r5", title: "Dentist follow-up", due: "Mon", completed: false }],
+        completed: [{ id: "r6", title: "Renew registration", due: "", completed: true }] } };
+    SAMPLES.search = { type: "search", query: "How tall is Mount Elbert", title: "How tall is Mount Elbert", answer: "Mount Elbert is 14,440 feet (4,401 m) tall.",
+      bullets: ["It is the highest peak in the Rocky Mountains.", "The summit trail is about 10 miles round trip.", "Expect roughly 4,700 feet of elevation gain."],
+      sources: [{ name: "Wikipedia", url: "https://en.wikipedia.org/wiki/Mount_Elbert" }, { name: "National Park Service", url: "https://www.nps.gov" }] };
+  })();
+  Object.keys(SAMPLES).forEach((k) => {
+    if (!SAMPLES[k]) return;
+    const b = mk("button", k);
+    b.onclick = () => { const card = Object.assign({}, SAMPLES[k]); if (!card.type) card.type = k; $("#card-json").value = JSON.stringify(card, null, 2); showCardDirect(card); };
+    $("#sample-cards").appendChild(b);
+  });
+  function showCardDirect(card) { const a = needApp(); if (a) a.presentCard(card); }
+  function parseJson(sel) { try { return JSON.parse($(sel).value); } catch (e) { toast("Invalid JSON: " + e.message); return null; } }
+  $("#b-card-show").onclick = () => { const c = parseJson("#card-json"); if (c) showCardDirect(c); };
+  $("#b-card-push").onclick = () => { const c = parseJson("#card-json"); if (c) pushFrame({ type: "card", card: c }).catch((e) => toast(e.message)); };
+  $("#b-card-clear").onclick = () => { const a = needApp(); if (a) { const w = pw(); const x = w.document.querySelector("#card-close, .card-close, [data-action='close-card']"); if (x) x.click(); else pushFrame({ type: "cancelled" }); } };
+  async function liveCard() { return api("/api/cards/" + encodeURIComponent($("#live-card").value)); }
+  $("#b-live-load").onclick = async () => { try { const r = await liveCard(); $("#card-json").value = JSON.stringify(r.card || r, null, 2); } catch (e) { toast(e.message); } };
+  $("#b-live-show").onclick = async () => { try { const r = await liveCard(); if (r.card) showCardDirect(r.card); else toast("That tool returned no card"); } catch (e) { toast(e.message); } };
+
+  // ----------------------------------------------------------------- frames
+  const PRESETS = {
+    "state: listening": { type: "state", mode: "awake", phase: "listening" },
+    "state: thinking": { type: "state", mode: "awake", phase: "thinking" },
+    "state: speaking": { type: "state", mode: "awake", phase: "speaking" },
+    "state: idle": { type: "state", mode: "home", phase: "idle" },
+    "wake": { type: "wake" },
+    "transcript": { type: "transcript", text: "Turn on the kitchen lights" },
+    "tts_chunk with emote": { type: "tts_chunk", text: "Done, and you are welcome.", emote: "happy" },
+    "tts_done": { type: "tts_done" },
+    "cancelled": { type: "cancelled" },
+    "sleep": { type: "sleep" },
+    "timer fired": { type: "timer_fired", timer: { id: "x", kind: "timer", label: "Pasta" }, speech: "Your pasta timer is done." },
+    "ha alert": { type: "ha_alert", title: "Tablet", message: "Battery is low." },
+    "open card (weather)": { type: "open_card", card_type: "weather" },
+    "theme: purple": { type: "theme", name: "purple" },
+    "error": { type: "error", message: "Something went wrong." },
+  };
+  Object.keys(PRESETS).forEach((k) => $("#preset").appendChild(new Option(k, k)));
+  $("#b-preset-load").onclick = () => { $("#frame-json").value = JSON.stringify(PRESETS[$("#preset").value], null, 2); };
+  $("#b-frame-send").onclick = async () => {
+    const f = parseJson("#frame-json"); if (!f) return;
+    try { const r = await pushFrame(f, $("#target").value.trim() || PREVIEW_ID); $("#frame-result").textContent = r.reached ? "delivered" : "sent, but no display with that id is connected"; }
+    catch (e) { $("#frame-result").textContent = e.message; }
+  };
+
+  // -------------------------------------------------------------------- ask
+  const CHIPS = ["What time is it?", "Set a timer for ten minutes", "Show my timers", "Show my lists", "What's the weather?", "Add milk to my grocery list"];
+  CHIPS.forEach((c) => { const b = mk("button", c); b.onclick = () => { $("#ask-text").value = c; doAsk(); }; $("#ask-chips").appendChild(b); });
+  function doAsk() {
+    const text = $("#ask-text").value.trim(); if (!text) return;
+    const w = pw(); if (!w) return toast("Preview is still loading");
+    const input = w.document.getElementById("drawer-ask-input"); const form = w.document.getElementById("drawer-ask-form");
+    if (!input || !form) return toast("Could not find the Ask box in the preview");
+    input.value = text;
+    if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    toast("Sent to preview");
+  }
+  $("#b-ask").onclick = doAsk;
+  $("#ask-text").addEventListener("keydown", (e) => { if (e.key === "Enter") doAsk(); });
+  function renderAiBanner() {
+    const b = $("#ai-banner"); if (!info) return;
+    const on = info.ai.enabled;
+    b.className = "banner " + (on ? "on" : "off");
+    b.textContent = on
+      ? "AI is ON. Queries use the model at " + info.ai.base_url + ", which is the same one the Echo uses, so avoid long test runs while someone is talking to it."
+      : "AI is OFF. Anything that needs the model replies that AI is switched off. Nothing reaches the model.";
+  }
+  $("#ai-switch").onchange = async () => {
+    try { const r = await api("/api/dev/ai", { enabled: $("#ai-switch").checked }); info.ai.enabled = r.enabled; renderAiBanner(); toast("AI " + (r.enabled ? "on" : "off")); }
+    catch (e) { toast(e.message); $("#ai-switch").checked = !$("#ai-switch").checked; }
+  };
+
+  // ------------------------------------------------------------------ tools
+  const TOOL_ARGS = { weather: { action: "current" }, timers: { action: "list" }, lists: { action: "list" }, home: { action: "status" }, recipes: { action: "current" }, music: { action: "now_playing" }, briefing: { action: "get" } };
+  function syncToolArgs() {
+    const name = $("#tool-name").value; const t = (info.tools || []).find((x) => x.name === name);
+    $("#tool-desc").textContent = t && t.description ? t.description : "";
+    $("#tool-args").value = JSON.stringify(TOOL_ARGS[name] || {}, null, 2);
+  }
+  $("#tool-name").onchange = syncToolArgs;
+  $("#b-tool-run").onclick = async () => {
+    const args = parseJson("#tool-args"); if (!args) return;
+    $("#tool-result").textContent = "running";
+    try { const r = await api("/api/dev/tool", { tool: $("#tool-name").value, args, push: $("#tool-push").checked }); $("#tool-result").textContent = JSON.stringify(r, null, 2); }
+    catch (e) { $("#tool-result").textContent = "Error: " + e.message; }
+  };
+
+  // -------------------------------------------------------------------- log
+  function fmtTime(t) { const d = new Date(t * 1000); return d.toLocaleTimeString([], { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0"); }
+  function renderLog() {
+    const q = $("#log-filter").value.toLowerCase(); const body = $("#log-body"); body.textContent = "";
+    const rows = logRows.filter((r) => !q || r.type.toLowerCase().includes(q) || r.body.toLowerCase().includes(q)).slice(-250).reverse();
+    rows.forEach((r) => {
+      const tr = document.createElement("tr");
+      tr.appendChild(mk("td", fmtTime(r.t), "mono")); tr.appendChild(mk("td", r.dir, "mono " + r.dir));
+      tr.appendChild(mk("td", r.device, "mono")); tr.appendChild(mk("td", r.type, "mono"));
+      tr.appendChild(mk("td", r.body.length > 160 ? r.body.slice(0, 160) + "..." : r.body, "mono"));
+      tr.onclick = () => { try { $("#frame-json").value = JSON.stringify(JSON.parse(r.body), null, 2); } catch (e) { $("#frame-json").value = r.body; } showTab("frames"); };
+      body.appendChild(tr);
+    });
+    $("#log-count").textContent = logRows.length + " captured";
+  }
+  async function pollLog() {
+    if (!$("#log-pause").checked) {
+      try { const r = await api("/api/dev/frames?after=" + logAfter); if (r.frames.length) { logRows = logRows.concat(r.frames).slice(-600); logAfter = r.last; renderLog(); } } catch (e) { /* offline */ }
+    }
+  }
+  $("#log-filter").oninput = renderLog;
+  $("#log-clear").onclick = async () => { await api("/api/dev/frames/clear", {}); logRows = []; renderLog(); };
+
+  // ----------------------------------------------------------------- system
+  async function loadSystem() {
+    const t = $("#sys-table"); t.textContent = "";
+    if (info) {
+      [["Host", info.host], ["Version", info.version], ["UI hash", info.ui_hash], ["UI built", info.built_at ? new Date(info.built_at * 1000).toLocaleString() : "unknown"],
+       ["Data folder", info.data_dir], ["Home Assistant", info.ha_enabled ? "connected" : "off (no token on this instance)"],
+       ["Model URL", info.ai.base_url], ["Model", info.ai.model], ["Displays", (info.connected_displays || []).join(", ") || "none"], ["Tools", (info.tools || []).length]]
+        .forEach(([k, v]) => { const tr = document.createElement("tr"); tr.appendChild(mk("td", k)); tr.appendChild(mk("td", String(v), "mono")); t.appendChild(tr); });
+    }
+    try { const h = await api("/health"); $("#sys-health").textContent = JSON.stringify({ status: h.status, stt: h.stt, tts: h.tts, active_timers: h.active_timers, tools: (h.tools || []).length, llm: h.llm && h.llm.primary }, null, 2); } catch (e) { $("#sys-health").textContent = e.message; }
+    try { window.__cfg = JSON.stringify(await api("/api/dev/config"), null, 2); renderConfig(); } catch (e) { $("#sys-config").textContent = e.message; }
+  }
+  function renderConfig() {
+    const q = $("#cfg-filter").value.toLowerCase(); const lines = (window.__cfg || "").split("\n");
+    $("#sys-config").textContent = (q ? lines.filter((l) => l.toLowerCase().includes(q)) : lines).join("\n");
+  }
+  $("#cfg-filter").oninput = renderConfig;
+
+  // -------------------------------------------------------- status and boot
+  function refreshDisplayState() {
+    const a = app(); const ok = !!a; const connected = ok && a.state && a.state.connected !== false;
+    $("#dot-display").className = "dot " + (ok ? "good" : "warn");
+    $("#display-state").textContent = ok ? "preview running" + (info && (info.connected_displays || []).includes(PREVIEW_ID) ? ", socket open" : "") : "preview loading";
+    if (ok && !$("#emotes").children.length) fillEmotes();
+    return connected;
+  }
+  async function loadInfo() {
+    info = await api("/api/dev/info");
+    $("#host").textContent = info.host + " (dev)"; $("#dot-server").className = "dot good";
+    $("#hash").textContent = info.ui_hash; $("#ai-switch").checked = info.ai.enabled; renderAiBanner();
+    $("#theme").textContent = ""; info.themes.forEach((t) => $("#theme").appendChild(new Option(t, t)));
+    $("#live-card").textContent = ""; info.cards.forEach((c) => $("#live-card").appendChild(new Option(c, c)));
+    $("#tool-name").textContent = ""; (info.tools || []).forEach((t) => $("#tool-name").appendChild(new Option(t.name, t.name)));
+    syncToolArgs(); lastHash = info.ui_hash;
+  }
+  async function watchBuild() {
+    try {
+      const v = await api("/api/dev/ui_version");
+      $("#dot-server").className = "dot good";
+      if (info) info.connected_displays = v.connected_displays || [];
+      if (lastHash && v.ui_hash !== lastHash) {
+        lastHash = v.ui_hash; $("#hash").textContent = v.ui_hash;
+        if ($("#auto-reload").checked) { loadPreview(false); toast("New UI build, preview reloaded"); } else toast("New UI build available");
+      }
+    } catch (e) { $("#dot-server").className = "dot bad"; }
+  }
+  $("#auto-reload").checked = store.get("autoreload", true);
+  $("#auto-reload").onchange = () => store.set("autoreload", $("#auto-reload").checked);
+
+  (async () => {
+    layoutStage();
+    try { await loadInfo(); } catch (e) { $("#host").textContent = "server unreachable"; $("#dot-server").className = "dot bad"; }
+    loadPreview(false);
+    showTab(store.get("tab", "control"));
+    setInterval(pollLog, 900); setInterval(watchBuild, 2000); setInterval(refreshDisplayState, 4000);
+  })();
+})();
+</script>
+</body>
+</html>

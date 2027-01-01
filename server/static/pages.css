@@ -1,0 +1,127 @@
+/* Torva's side pages (/report, /log, /wakelab, /personas, /pair): the same type, colours and shapes as the display. */
+@import url("styles.css");
+html,
+body { height: auto; overflow: auto; font-size: 18px; line-height: 1.4; user-select: text; }
+body { --good: var(--ok); --bad: var(--danger); --muted: var(--text-3); --faint: var(--text-3); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; max-width: 1120px; margin: 0 auto; padding: 28px 32px 8px; }
+h1 { flex: 1; margin: 0; font-size: 36px; font-weight: var(--regular); letter-spacing: -0.01em; }
+header a,
+a.btn { display: inline-flex; align-items: center; height: 48px; padding: 0 20px; border-radius: 12px; background: var(--s2); font-size: 18px; font-weight: var(--strong); }
+main { max-width: 1120px; margin: 0 auto; padding: 16px 32px 80px; }
+.card { margin-top: 40px; }
+h2 { margin: 0 0 4px; font-size: 24px; font-weight: var(--regular); }
+.meta,
+.note,
+.heard,
+.empty { max-width: 720px; color: var(--text-3); }
+.cols,
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 64px; }
+.row,
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 0; margin: 16px 0; padding: 0; border: 0; }
+
+button,
+select,
+input[type="text"],
+input[type="search"],
+input[type="number"],
+textarea { min-height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--s2); color: var(--text); font: 600 18px/1.4 var(--font); }
+input[type="text"],
+input[type="search"],
+input[type="number"],
+textarea { width: 100%; border: 1px solid var(--line); background: var(--s1); font-weight: 500; }
+header input[type="search"] { width: 280px; }
+textarea { min-height: 112px; padding: 12px 20px; resize: vertical; }
+button.primary,
+button.rec,
+button.train { background: var(--text); color: var(--ink); }
+button.rec.on { background: var(--danger); }
+button:disabled { opacity: 0.4; cursor: default; }
+td button,
+button.small { min-height: 40px; padding: 0 16px; }
+
+table { width: 100%; margin-top: 12px; border-collapse: collapse; }
+th,
+td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: var(--regular); }
+th { color: var(--text-3); }
+td.n { font-variant-numeric: tabular-nums; }
+td.ts { color: var(--text-3); white-space: nowrap; }
+.reply,
+td.desc { color: var(--text-2); }
+.badge { color: var(--text-2); white-space: nowrap; }
+.badge.ok { color: var(--ok); }
+.badge.error,
+.badge.failed,
+.badge.no_reply { color: var(--danger); }
+.badge.unsupported,
+.badge.not_found,
+.badge.retried { color: var(--warn); }
+.good { color: var(--ok); }
+.bad { color: var(--danger); }
+.warn { color: var(--warn); }
+
+/* Report and log: the numbers first */
+.stats,
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 24px 32px; margin: 16px 0 24px; }
+.cards .card { margin: 0; }
+.stat b,
+.cards .card b { display: block; font-size: 44px; font-weight: var(--regular); line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stat span,
+.cards .card small { color: var(--text-3); font-size: 18px; }
+.days { display: flex; align-items: flex-end; gap: 4px; height: 96px; }
+.days i { flex: 1; min-width: 6px; border-radius: 3px 3px 0 0; background: var(--text-3); }
+.days i.low { background: var(--warn); }
+.days i.vlow { background: var(--danger); }
+nav { display: flex; gap: 8px; }
+nav button,
+.chip { background: none; color: var(--text-3); }
+nav button.on,
+.chip.on { background: var(--s2); color: var(--text); }
+.filters { gap: 4px; }
+.filters .label { margin-right: 8px; color: var(--text-3); }
+.spacer { flex: 1; }
+.turn { padding: 16px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.turn .heard { max-width: none; font-size: 22px; color: var(--text); }
+.row1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.when,
+.timing,
+.raw { color: var(--text-3); font-size: 16px; }
+.tools { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; color: var(--text-3); font-size: 16px; }
+.tool.bad,
+.reason { color: var(--danger); }
+.detail { display: none; margin-top: 12px; padding: 16px 20px; border-radius: 12px; background: var(--s1); color: var(--text-2); font-size: 16px; white-space: pre-wrap; }
+.turn.open .detail { display: block; }
+
+/* Teaching the wake word */
+.meter,
+main .bar { height: 12px; margin: 16px 0; border-radius: 6px; overflow: hidden; background: var(--s2); }
+.meter > i,
+main .bar > i { display: block; width: 0; height: 100%; background: var(--accent); }
+.count { margin-top: 16px; font-size: 48px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.count .meta { font-size: 18px; letter-spacing: 0; }
+.hint { padding: 16px 20px; border-radius: 12px; background: var(--s1); color: var(--text-2); }
+.clips { max-height: 288px; margin-top: 16px; overflow: auto; }
+.clip { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.clip span { flex: 1; color: var(--text-2); }
+.msg { min-height: 28px; }
+.msg.ok { color: var(--ok); }
+.msg.err { color: var(--danger); }
+.msg.warn { color: var(--warn); }
+
+/* Personalities */
+.personas { display: grid; grid-template-columns: 336px minmax(0, 1fr); gap: 0 64px; }
+.p-item { padding: 16px 20px; margin-top: 8px; border-radius: 16px; background: var(--s1); cursor: pointer; }
+.p-item.sel { background: var(--s2); }
+.p-item h2 { display: flex; justify-content: space-between; }
+.p-item .badge { font-size: 18px; color: var(--accent); }
+label.f { display: block; margin: 20px 0 8px; color: var(--text-3); }
+.inline { display: flex; gap: 20px; }
+.inline > div { flex: 1; }
+.inline select { width: 100%; }
+
+.pair-code { padding: 12vh 32px 0; text-align: center; }
+.pair-code strong { display: block; margin-bottom: 24px; font-size: 120px; font-weight: var(--regular); line-height: 1; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .cols,
+  .grid,
+  .personas { grid-template-columns: 1fr; }
+}

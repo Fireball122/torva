@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Torva</string>
+    <string name="kiosk_channel_name">Torva kiosk</string>
+    <string name="kiosk_channel_desc">Keeps Torva listening and connected</string>
+</resources>

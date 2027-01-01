@@ -1,0 +1,175 @@
+/* Standalone UI demo: showcase controls (only loaded by the offline zip). */
+
+.demo-fab {
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 48;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(143, 211, 244, 0.26);
+  background: rgba(13, 20, 26, 0.8);
+  color: #a9d8f2;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.15s;
+  white-space: nowrap;
+}
+.demo-fab:hover {
+  background: rgba(143, 211, 244, 0.14);
+  color: #dcf1fc;
+  border-color: rgba(143, 211, 244, 0.5);
+}
+.demo-fab:active { transform: translateX(-50%) scale(0.96); }
+.demo-fab.touring {
+  color: #061219;
+  background: linear-gradient(150deg, #b4e3fb 0%, #8fd3f4 100%);
+  border-color: transparent;
+}
+.demo-fab .demo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8fd3f4;
+  box-shadow: 0 0 10px rgba(143, 211, 244, 0.85);
+}
+.demo-fab.touring .demo-dot { background: #061219; box-shadow: none; }
+
+.demo-panel {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 620px;
+  max-height: 420px;
+  overflow-y: auto;
+  z-index: 64;
+  padding: 14px 16px 12px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(24, 32, 38, 0.975) 0%, rgba(11, 16, 20, 0.985) 100%);
+  border: 1px solid rgba(158, 194, 214, 0.18);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #dce6ed;
+  box-sizing: border-box;
+}
+.demo-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.demo-kicker {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 1.7px;
+  text-transform: uppercase;
+  color: #8fd3f4;
+}
+.demo-title {
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -0.3px;
+  color: #f0f5f8;
+}
+.demo-close {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid rgba(158, 194, 214, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  color: #a8bac6;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.demo-close:hover { color: #e7f3fa; background: rgba(143, 211, 244, 0.12); }
+.demo-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.demo-col { min-width: 0; }
+.demo-section-label {
+  margin: 9px 0 6px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #7d93a2;
+}
+.demo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.demo-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.demo-btn {
+  border: 1px solid rgba(158, 194, 214, 0.13);
+  background: rgba(255, 255, 255, 0.035);
+  color: #c9d8e2;
+  border-radius: 10px;
+  padding: 6px 7px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s, color 0.16s, transform 0.12s;
+  text-align: center;
+  white-space: nowrap;
+}
+.demo-btn:hover {
+  background: rgba(143, 211, 244, 0.12);
+  border-color: rgba(143, 211, 244, 0.32);
+  color: #eaf6fd;
+}
+.demo-btn:active { transform: scale(0.97); }
+.demo-btn.primary {
+  background: linear-gradient(150deg, #b4e3fb 0%, #8fd3f4 100%);
+  color: #061219;
+  border-color: transparent;
+  font-weight: 800;
+}
+.demo-tour-status {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(143, 211, 244, 0.06);
+  border: 1px solid rgba(143, 211, 244, 0.12);
+  color: #a9c7d8;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.demo-hint {
+  margin-top: 8px;
+  font-size: 9px;
+  line-height: 1.45;
+  color: #6f8594;
+  letter-spacing: 0.2px;
+}
+.stage.portrait .demo-panel {
+  width: calc(100% - 24px);
+  max-width: 456px;
+  max-height: calc(100% - 80px);
+}
+.stage.portrait .demo-columns {
+  grid-template-columns: 1fr;
+}
+.stage.portrait .demo-btn {
+  min-height: 44px;
+  font-size: 12px;
+}

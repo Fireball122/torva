@@ -1,0 +1,9 @@
+{
+  "phrase": "torva",
+  "threshold": 0.5,
+  "source": "synthetic voices only (Kokoro-82M)",
+  "missed_on_unheard_voices": 0.0,
+  "false_on_similar_words": 0.087,
+  "false_per_hour": 0.0,
+  "validation_hours": 10.7
+}

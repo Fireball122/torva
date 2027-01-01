@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.apk binary
+*.onnx binary
+*.enc binary
+*.wav binary
+*.mp3 binary
+*.jar binary

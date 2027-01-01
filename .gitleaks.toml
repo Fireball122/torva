@@ -1,0 +1,88 @@
+# Same policy as scripts/scan_secrets.py, for use if gitleaks is installed later:
+#   gitleaks detect --config .gitleaks.toml
+title = "torva"
+
+[allowlist]
+description = "placeholders and fixtures"
+paths = [
+  '''\.env\.example$''',
+  '''server/tests/.*''',
+  '''docs/privacy\.md$''',
+]
+regexes = [
+  '''(?i)(changeme|xxx|example|dummy|fake|placeholder|secret123|secret-token)''',
+]
+
+[[rules]]
+id = "private-key-block"
+description = "Private key block"
+regex = '''-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----'''
+keywords = ["private key"]
+
+[[rules]]
+id = "aws-access-key"
+description = "AWS access key id"
+regex = '''\b(?:AKIA|ASIA)[0-9A-Z]{16}\b'''
+keywords = ["akia", "asia"]
+
+[[rules]]
+id = "github-token"
+description = "GitHub token"
+regex = '''\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b'''
+keywords = ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"]
+
+[[rules]]
+id = "slack-token"
+description = "Slack token"
+regex = '''\bxox[abprs]-[A-Za-z0-9-]{10,}'''
+keywords = ["xox"]
+
+[[rules]]
+id = "stripe-key"
+description = "Stripe key"
+regex = '''\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}\b'''
+keywords = ["sk_", "rk_"]
+
+[[rules]]
+id = "anthropic-key"
+description = "Anthropic API key"
+regex = '''\bsk-ant-[A-Za-z0-9_-]{20,}'''
+keywords = ["sk-ant-"]
+
+[[rules]]
+id = "openai-key"
+description = "OpenAI API key"
+regex = '''\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}'''
+keywords = ["sk-"]
+
+[[rules]]
+id = "jwt-token"
+description = "JWT-shaped token (Home Assistant long-lived token)"
+regex = '''\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'''
+keywords = ["eyj"]
+
+[[rules]]
+id = "url-credentials"
+description = "user:password@host in a URL"
+regex = '''\b[a-z][a-z0-9+.-]*://[^\s/:@'"]+:[^\s/@'"]+@[^\s/'"]+'''
+keywords = ["://"]
+
+[[rules]]
+id = "generic-secret-assignment"
+description = "api key / token / secret / password assigned a long literal (Jellyfin keys)"
+regex = '''(?i)(?:api[_-]?key|token|secret|passwd|password)\w*["']?\s*[:=]\s*["']?([^\s"'#,;$(){}\[\]]{16,})["']?'''
+secretGroup = 1
+entropy = 3.2
+keywords = ["key", "token", "secret", "passw"]
+
+[[rules]]
+id = "env-file-tracked"
+description = "Tracked .env file"
+path = '''(^|/)\.env(\.(?!example|sample|template)[^/]+)?$'''
+regex = '''.'''
+
+[[rules]]
+id = "key-file-tracked"
+description = "Tracked key file"
+path = '''(^|/)(id_rsa|id_dsa|id_ecdsa|id_ed25519|[^/]+\.(pem|key|p12|pfx|jks|keystore))$'''
+regex = '''.'''

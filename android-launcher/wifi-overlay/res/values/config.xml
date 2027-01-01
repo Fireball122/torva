@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stay on the access point while it works. A fresh connection still picks the strongest one. -->
+    <bool name="config_wifi_framework_enable_associated_network_selection">false</bool>
+</resources>

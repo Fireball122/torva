@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torva Report</title>
+<link rel="stylesheet" href="/static/pages.css" />
+</head>
+<body>
+<header>
+  <h1>How it has been doing</h1>
+  <label class="meta" for="hours">Showing</label>
+  <select id="hours"><option value="24">last 24 hours</option><option value="168" selected>last 7 days</option><option value="720">last 30 days</option><option value="0">everything kept</option></select>
+  <select id="source"><option value="">all requests</option><option value="voice">spoken only</option><option value="ui">typed / tapped only</option></select>
+  <a href="/log">Full log</a> <a href="/">Back to display</a>
+</header>
+<main>
+  <div class="stats" id="stats"></div>
+
+  <section class="card">
+    <h2>Things it could not do</h2>
+    <div class="meta">Torva said it has no way to do these. This is the list of features to build.</div>
+    <div id="t-cant"></div>
+  </section>
+
+  <div class="cols">
+    <section class="card">
+      <h2>Could not find it</h2>
+      <div class="meta">Usually a song, recipe or device name it misheard, or something not in your library.</div>
+      <div id="t-notfound"></div>
+    </section>
+    <section class="card">
+      <h2>You had to ask again</h2>
+      <div class="meta">Asked twice within 40 seconds: the first answer was probably wrong.</div>
+      <div id="t-retries"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Errors</h2>
+    <div class="meta">Something broke while doing it.</div>
+    <div id="t-errors"></div>
+  </section>
+
+  <div class="cols">
+    <section class="card"><h2>Success by day</h2><div class="meta" id="days-meta"></div><div class="days" id="days"></div></section>
+    <section class="card"><h2>Success by kind of request</h2><div id="t-routes"></div></section>
+  </div>
+
+  <section class="card">
+    <h2>Every request</h2>
+    <div class="meta"><select id="outcome"><option value="">all outcomes</option><option value="ok">worked</option><option value="unsupported">could not do</option><option value="not_found">not found</option><option value="retried">asked again</option><option value="error">error</option><option value="failed">failed</option><option value="cancelled">interrupted</option></select> newest first. “Heard” shows what the microphone made of it; Play is your actual voice.</div>
+    <div id="t-all"></div>
+  </section>
+</main>
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const LABEL = { ok: "worked", unsupported: "could not do", not_found: "not found", retried: "asked again", error: "error", failed: "failed", no_reply: "no reply", cancelled: "interrupted" };
+  let player = null;
+
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function play(name) {
+    if (!name) return null;
+    const b = el("button", "", "Play");
+    b.type = "button";
+    b.addEventListener("click", () => { if (player) player.pause(); player = new Audio("/api/utterance/" + encodeURIComponent(name)); player.play().catch(() => {}); });
+    return b;
+  }
+  function when(t) { const d = new Date(t * 1000); return d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+  const pct = (v) => (v == null ? "–" : v + "%");
+
+  function gapTable(box, rows) {
+    box.textContent = "";
+    if (!rows.length) { box.appendChild(el("div", "empty", "Nothing here.")); return; }
+    const t = el("table"); const h = el("tr");
+    for (const c of ["#", "You asked", "Torva said", ""]) h.appendChild(el("th", "", c));
+    t.appendChild(h);
+    for (const r of rows) {
+      const tr = el("tr");
+      tr.appendChild(el("td", "n", r.count));
+      const ask = el("td"); ask.appendChild(el("div", "", r.text));
+      if (r.examples.length > 1) ask.appendChild(el("div", "heard", "also: " + r.examples.filter((x) => x !== r.text).join(" · ")));
+      tr.appendChild(ask);
+      tr.appendChild(el("td", "reply", r.reply || r.why || ""));
+      const p = el("td"); const b = play(r.audio); if (b) p.appendChild(b); tr.appendChild(p);
+      t.appendChild(tr);
+    }
+    box.appendChild(t);
+  }
+
+  function render(r) {
+    const s = $("#stats"); s.textContent = "";
+    const card = (value, label, cls) => { const d = el("div", "stat"); d.appendChild(el("b", cls || "", value)); d.appendChild(el("span", "", label)); s.appendChild(d); };
+    const rate = r.success_rate;
+    card(pct(rate), "of requests worked", rate == null ? "" : rate >= 85 ? "good" : rate >= 65 ? "warn" : "bad");
+    card(r.counted, "requests counted");
+    card(r.outcomes.unsupported || 0, "it could not do", (r.outcomes.unsupported || 0) ? "warn" : "");
+    card(r.outcomes.not_found || 0, "not found");
+    card(r.retried, "had to repeat", r.retried ? "warn" : "");
+    card((r.outcomes.error || 0) + (r.outcomes.failed || 0) + (r.outcomes.no_reply || 0), "errors / failed", "bad");
+    card(r.wake.accepted + " / " + r.wake.rejected, "wakes accepted / turned down");
+    card(r.median_first_audio_ms ? (r.median_first_audio_ms / 1000).toFixed(1) + " s" : "–", "typical time to first word");
+    gapTable($("#t-cant"), r.cant_do); gapTable($("#t-notfound"), r.not_found);
+    gapTable($("#t-retries"), r.retries); gapTable($("#t-errors"), r.errors);
+    const days = $("#days"); days.textContent = "";
+    $("#days-meta").textContent = r.by_day.length ? "Taller is better. Hover for the numbers." : "No requests in this window.";
+    for (const d of r.by_day) {
+      const bar = el("i", d.success_rate < 50 ? "vlow" : d.success_rate < 75 ? "low" : "");
+      bar.style.height = Math.max(4, d.success_rate || 0) + "%";
+      bar.title = `${d.day}: ${pct(d.success_rate)} of ${d.turns}`;
+      days.appendChild(bar);
+    }
+    const rt = $("#t-routes"); rt.textContent = "";
+    const t = el("table"); const h = el("tr"); for (const c of ["Kind", "Requests", "Worked"]) h.appendChild(el("th", "", c)); t.appendChild(h);
+    for (const g of r.by_route) { const tr = el("tr"); tr.append(el("td", "", g.key), el("td", "", g.turns), el("td", "", pct(g.success_rate))); t.appendChild(tr); }
+    rt.appendChild(t);
+  }
+
+  function renderAll(rows) {
+    const box = $("#t-all"); box.textContent = "";
+    if (!rows.length) { box.appendChild(el("div", "empty", "Nothing here.")); return; }
+    const t = el("table"); const h = el("tr");
+    for (const c of ["When", "Outcome", "You asked", "Torva said", ""]) h.appendChild(el("th", "", c));
+    t.appendChild(h);
+    for (const r of rows) {
+      const tr = el("tr");
+      tr.appendChild(el("td", "ts", when(r.t)));
+      const o = el("td"); o.appendChild(el("span", "badge " + r.outcome, LABEL[r.outcome] || r.outcome)); tr.appendChild(o);
+      const ask = el("td"); ask.appendChild(el("div", "", r.text));
+      if (r.raw && r.raw !== r.text) ask.appendChild(el("div", "heard", "heard: " + r.raw));
+      if (r.whisper) ask.appendChild(el("div", "heard", "whispered"));
+      tr.appendChild(ask);
+      const rep = el("td", "reply", (r.reply || "").slice(0, 260));
+      if (r.failure_reasons && r.failure_reasons.length && r.outcome !== "ok") rep.appendChild(el("div", "heard", r.failure_reasons[0].slice(0, 200)));
+      tr.appendChild(rep);
+      const p = el("td"); const b = play(r.audio); if (b) p.appendChild(b); tr.appendChild(p);
+      t.appendChild(tr);
+    }
+    box.appendChild(t);
+  }
+
+  async function load() {
+    const q = `hours=${$("#hours").value}&source=${encodeURIComponent($("#source").value)}`;
+    try {
+      const [rep, turns] = await Promise.all([
+        fetch("/api/report?" + q).then((r) => r.json()),
+        fetch(`/api/report/turns?${q}&outcome=${encodeURIComponent($("#outcome").value)}&limit=80`).then((r) => r.json()),
+      ]);
+      render(rep); renderAll(turns.turns);
+    } catch (e) { $("#stats").textContent = "Could not load the report: " + e.message; }
+  }
+  for (const id of ["#hours", "#source", "#outcome"]) $(id).addEventListener("change", load);
+  load();
+  setInterval(load, 30000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torva Wake Lab</title>
+<link rel="stylesheet" href="/static/pages.css" />
+</head>
+<body>
+<header>
+  <h1>Teach it my voice</h1>
+  <a href="/">Back to display</a>
+</header>
+<main>
+  <section class="card">
+    <div class="row">
+      <label for="device" class="meta">Record through</label>
+      <select id="device"></select>
+      <span class="meta" id="phrase"></span>
+    </div>
+    <div class="meter" aria-label="Microphone level"><i id="level"></i></div>
+    <div class="msg" id="status">Loading…</div>
+    <div class="meta">While recording, the Echo does not react to the wake word. Recording stops by itself after 5 minutes, or when you press Stop. Pause any music first.</div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Say the wake word</h2>
+      <div class="meta">These teach Torva what to wake for.</div>
+      <div class="count"><span id="n-wake">0</span> <span class="meta" id="need-wake"></span></div>
+      <div class="bar"><i id="bar-wake"></i></div>
+      <div class="row"><button class="rec" id="rec-wake">Record the wake word</button></div>
+      <div class="hint" id="hint-wake" hidden>Say your wake word, pause a second, say it again. Vary it: near and far, quiet and loud, from different spots, with and without a question after it.</div>
+      <div class="clips" id="clips-wake"></div>
+      <div class="row"><button class="small" id="clear-wake">Delete all of these</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Say things that must NOT wake it</h2>
+      <div class="meta">These teach Torva what to ignore.</div>
+      <div class="count"><span id="n-notwake">0</span> <span class="meta" id="need-notwake"></span></div>
+      <div class="bar"><i id="bar-notwake"></i></div>
+      <div class="row"><button class="rec" id="rec-notwake">Record things to ignore</button></div>
+      <div class="hint" id="hint-notwake" hidden>
+        Say words that sound like it, and the sounds that wrongly woke it. Examples: "tornado", "Corvette", "over", "Dorva", ordinary sentences,
+        a conversation, the TV. Playing the show that triggers it is the best sample.
+      </div>
+      <div class="clips" id="clips-notwake"></div>
+      <div class="row"><button class="small" id="clear-notwake">Delete all of these</button></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Train</h2>
+    <div class="meta">Builds a new wake model from your recordings. It only replaces the current one if it is at least as good on clips it has not seen, so it cannot make things worse.</div>
+    <div class="row"><button class="train" id="train">Train now</button></div>
+    <div class="msg" id="train-msg"></div>
+  </section>
+</main>
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const KINDS = ["wake", "notwake"];
+  let state = null, busy = false, player = null, pickedDevice = "";
+
+  async function api(path, method, body) {
+    const res = await fetch(path, { method: method || "GET", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+    let data = null;
+    try { data = await res.json(); } catch (_) { /* not JSON */ }
+    if (!res.ok) throw new Error((data && data.detail) || res.statusText);
+    return data;
+  }
+  function say(el, text, cls) { el.textContent = text || ""; el.className = "msg" + (cls ? " " + cls : ""); }
+
+  function renderClips(kind) {
+    const box = $("#clips-" + kind);
+    box.textContent = "";
+    for (const c of state[kind]) {
+      const row = document.createElement("div");
+      row.className = "clip";
+      const play = document.createElement("button");
+      play.className = "small"; play.textContent = "Play"; play.type = "button";
+      play.addEventListener("click", () => {
+        if (player) player.pause();
+        player = new Audio(`/api/wakelab/clip/${kind}/${encodeURIComponent(c.name)}`);
+        player.play().catch(() => {});
+      });
+      const info = document.createElement("span");
+      info.textContent = `${c.seconds.toFixed(1)} s · ${new Date(c.at * 1000).toLocaleTimeString()}`;
+      const del = document.createElement("button");
+      del.className = "small"; del.textContent = "Delete"; del.type = "button";
+      del.addEventListener("click", async () => {
+        try { state = await api(`/api/wakelab/clip/${kind}/${encodeURIComponent(c.name)}`, "DELETE"); render(); } catch (e) { say($("#status"), e.message, "err"); }
+      });
+      row.append(play, info, del);
+      box.appendChild(row);
+    }
+  }
+
+  function render() {
+    if (!state) return;
+    $("#phrase").textContent = state.phrase ? `Wake word: “${state.phrase}”` : "No wake word set up yet";
+    const sel = $("#device");
+    const want = pickedDevice || state.device_id || (state.devices.includes("echo-show-5") ? "echo-show-5" : state.devices[0] || "");
+    if (sel.options.length !== state.devices.length || ![...sel.options].every((o, i) => o.value === state.devices[i])) {
+      sel.textContent = "";
+      for (const d of state.devices) sel.appendChild(new Option(d, d));
+    }
+    if (want && state.devices.includes(want)) sel.value = want;
+    sel.disabled = state.recording;
+    $("#level").style.width = Math.min(100, Math.round(state.level * 1800)) + "%";
+    for (const kind of KINDS) {
+      const need = state["min_" + kind], have = state.counts[kind];
+      $("#n-" + kind).textContent = have;
+      $("#need-" + kind).textContent = have >= need ? "clips · enough to train, more is better" : `clips · need at least ${need}`;
+      $("#bar-" + kind).style.width = Math.min(100, Math.round((have / need) * 100)) + "%";
+      const rec = $("#rec-" + kind), on = state.recording && state.mode === kind;
+      rec.classList.toggle("on", on);
+      rec.textContent = on ? `Stop recording (${state.seconds_left}s left)` : (kind === "wake" ? "Record the wake word" : "Record things to ignore");
+      rec.disabled = state.training || (state.recording && !on) || !state.devices.length;
+      $("#hint-" + kind).hidden = !on;
+      renderClips(kind);
+    }
+    const st = $("#status");
+    if (state.recording) say(st, `Listening through ${state.device_id}… ${state.last_clip ? "last clip " + state.last_clip.seconds + " s" : "speak now"}`, "warn");
+    else if (!state.devices.length) say(st, "No device is connected. Is the Echo display online?", "err");
+    else say(st, "Ready. Pick what to record.", "");
+    const enough = state.counts.wake >= state.min_wake && state.counts.notwake >= state.min_notwake;
+    $("#train").disabled = state.training || !enough;
+    $("#train").textContent = state.training ? "Training…" : "Train now";
+    const lr = state.last_retrain || {};
+    const tm = $("#train-msg");
+    if (state.training) say(tm, "Training. This takes a minute or two; you can leave this page.", "warn");
+    else if (lr.state === "done") say(tm, "Trained and activated. Try saying the wake word.", "ok");
+    else if (lr.state === "rejected") say(tm, "The new model was not better than the current one, so nothing changed. Record more clips, especially ones it got wrong, and train again.", "warn");
+    else if (lr.state === "error") say(tm, "Training failed: " + (lr.error || "unknown error"), "err");
+    else say(tm, enough ? "" : "Record enough of both kinds to train.", "");
+  }
+
+  async function refresh() {
+    if (busy) return;
+    try { state = await api("/api/wakelab"); render(); } catch (e) { say($("#status"), "Cannot reach the server: " + e.message, "err"); }
+  }
+
+  for (const kind of KINDS) {
+    $("#rec-" + kind).addEventListener("click", async () => {
+      busy = true;
+      try {
+        if (state.recording && state.mode === kind) state = await api("/api/wakelab/stop", "POST", {});
+        else state = await api("/api/wakelab/start", "POST", { mode: kind, device_id: $("#device").value });
+        render();
+      } catch (e) { say($("#status"), e.message, "err"); } finally { busy = false; }
+    });
+    $("#clear-" + kind).addEventListener("click", async () => {
+      if (!state.counts[kind] || !confirm("Delete all of these recordings?")) return;
+      try { state = await api("/api/wakelab/clear", "POST", { mode: kind }); render(); } catch (e) { say($("#status"), e.message, "err"); }
+    });
+  }
+  $("#device").addEventListener("change", (e) => { pickedDevice = e.target.value; });
+  $("#train").addEventListener("click", async () => {
+    busy = true;
+    try { state = await api("/api/wakelab/train", "POST", {}); render(); } catch (e) { say($("#train-msg"), e.message, "err"); } finally { busy = false; }
+  });
+
+  refresh();
+  setInterval(refresh, 700);
+  // Leaving the page while recording stops it, so the Echo's wake word comes back at once.
+  window.addEventListener("pagehide", () => { if (state && state.recording) navigator.sendBeacon("/api/wakelab/stop", new Blob(["{}"], { type: "application/json" })); });
+})();
+</script>
+</body>
+</html>

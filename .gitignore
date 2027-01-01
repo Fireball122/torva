@@ -1,0 +1,14 @@
+.venv/
+.ui-build/
+.pytest_cache/
+__pycache__/
+*.pyc
+.env
+server/.env
+dist/
+data/*
+!data/capabilities/
+android-launcher/**/build/
+android-launcher/.gradle/
+android-launcher/local.properties
+*.db

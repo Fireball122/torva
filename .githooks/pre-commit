@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Blocks a commit when the staged diff adds something that looks like a secret.
+# Enable with scripts/install_hooks.sh. Bypass (only for a reviewed false positive): git commit --no-verify
+set -u
+cd "$(git rev-parse --show-toplevel)"
+PY=""
+# `python3` on Windows can be a Microsoft Store stub that exists but cannot run, so test each candidate.
+for cand in python3 python; do
+  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c "import sys" >/dev/null 2>&1; then
+    PY="$cand"
+    break
+  fi
+done
+if [ -z "$PY" ]; then
+  echo "pre-commit: python not found, cannot scan for secrets" >&2
+  exit 1
+fi
+"$PY" scripts/scan_secrets.py --staged
+rc=$?
+if [ "$rc" -eq 1 ]; then
+  echo "" >&2
+  echo "pre-commit: possible secrets in the staged changes (listed above as path:line rule)." >&2
+  echo "Remove them or move them to .env. If a hit is a false positive, add it to .secretsignore" >&2
+  echo "(see docs/privacy.md). Emergency bypass: git commit --no-verify" >&2
+  exit 1
+elif [ "$rc" -ne 0 ]; then
+  echo "pre-commit: secret scanner failed (exit $rc); fix it or bypass with --no-verify" >&2
+  exit 1
+fi
+exit 0

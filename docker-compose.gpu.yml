@@ -1,0 +1,11 @@
+# Lets the bundled model use an NVIDIA graphics card. Needs the NVIDIA Container Toolkit on Linux; Docker Desktop has it.
+# In .env:  COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml   (Windows: a semicolon instead of the colon)
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

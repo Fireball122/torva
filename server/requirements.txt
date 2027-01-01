@@ -1,0 +1,28 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+httpx>=0.28.0
+pydantic>=2.9.0
+pydantic-settings>=2.6.0
+python-dotenv>=1.0.1
+PyYAML>=6.0.2
+faster-whisper>=1.1.0
+onnx-asr>=0.13.0
+kokoro-onnx>=0.6.1
+numpy>=1.26.0
+openwakeword==0.4.0  # ships its two shared models; 0.6 needs tflite-runtime, which has no wheel for newer Pythons
+onnxruntime>=1.20.0
+onnx>=1.17.0
+webrtcvad-wheels>=2.0.14
+scipy>=1.14.0
+soundfile>=0.12.1
+python-multipart>=0.0.12
+pytest>=8.3.0
+pytest-asyncio>=0.24.0
+# Wake word training only. The CPU wheel is enough; a CUDA wheel trains faster.
+torch>=2.5.0
+pillow>=10.0.0
+
+imageio-ffmpeg>=0.5.1
+yt-dlp>=2024.0.0
+websockets>=13.0
+mutagen>=1.47.0

@@ -1,0 +1,219 @@
+# Tuning. You normally never edit this file: addresses, keys and your location go in .env (see .env.example),
+# and a value set there wins over the one here.
+
+server:
+  host: 0.0.0.0
+  port: 8765
+
+# Tailscale (or other VPN) addresses that need no pairing: .env TORVA_TRUSTED_PEERS. List only your own devices.
+auth:
+  trusted_peers: []
+
+# .env: TORVA_LOCATION, TORVA_LATITUDE, TORVA_LONGITUDE, TORVA_TIMEZONE, TORVA_COUNTRY
+location:
+  name: ""
+  latitude: null
+  longitude: null
+  timezone: UTC
+  country: ""           # two-letter code; place names are looked up there only (blank = worldwide)
+
+# calendar: (documentation only, there are no keys here)
+# The read-only calendar tool takes private ICS links from the environment, never from this file, because the links
+# are secrets. In .env (see docs/privacy.md) set:
+#   TORVA_CALENDAR_ICS="name=https://link1.ics,other=webcal://link2.ics"
+# Event times use location.timezone above. Setup per provider: docs/calendar.md.
+
+llm:
+  # The model comes from .env (LLM_BASE_URL, LLM_MODEL, LLM_API_KEY, and LLM_FALLBACK_* for a second one). Only list
+  # endpoints here if you need more than two; this list then replaces the .env values. Example:
+  #   - {name: big, provider: local, base_url: http://127.0.0.1:8080/v1, model: my-model}
+  endpoints: []
+
+audio:
+  sample_rate: 16000
+  frame_ms: 20
+  ring_seconds: 3.0
+  vad_aggressiveness: 2
+  # End-of-speech hangover. 700 ms cut people off mid-sentence; adaptive_endpointing adds more time
+  # only when the transcript trails off on a word like "and" / "the" / "to".
+  silence_ms: 750
+  # How long to wait for the user to START speaking after the wake word (not counted as utterance time).
+  start_timeout_seconds: 10.0
+  max_utterance_seconds: 12.0
+  adaptive_endpointing: true
+  extend_wait_seconds: 2.5
+  wake_cooldown_ms: 1400
+  # Consecutive 80 ms frames the wake model must stay above its threshold. 2 cut false accepts by a third to two
+  # thirds on 11 h of unrelated audio without losing one recorded wake.
+  wake_patience: 2
+  # Echo cancellation of the mic stream against what the Echo's own speaker is playing (music and Torva's voice),
+  # run before the wake word and speech recognition. Env override: TORVA_AEC_ENABLED=0|1.
+  aec:
+    enabled: true
+    tail_ms: 400            # adaptive filter span; at least 250
+    margin_ms: 60           # the filter starts this long before the estimated bulk delay
+    mu: 0.8                 # NLMS step size
+    max_delay_ms: 1500      # search range for the speaker-to-mic delay (GCC-PHAT)
+    min_confidence: 6.0     # delay estimates below this correlation peak are ignored
+    duck_level: 0.2         # mirrors DUCK_LEVEL in ui-src/player.js
+    unduck_delay_s: 0.7     # mirrors UNDUCK_DELAY_MS in ui-src/player.js
+    early_duck: false       # send {"type":"duck"} at wake-candidate time; off by default
+    music_reference: true   # fetch the playing Jellyfin track as an echo reference
+    max_track_minutes: 15.0
+    log_sessions: true      # one INFO "aec session ..." line per playback session
+  stt:
+    # Engine, model, device and threads: .env (STT_ENGINE, WHISPER_MODEL, WHISPER_DEVICE, ...).
+    # Recognition quality (read by server/stt.py; these override the WHISPER_* defaults in server/config.py).
+    # Beam search width: 5 is more accurate than 1; each step adds latency, drop it first if turns feel slow.
+    beam_size: 5
+    # Normalize the Echo's very quiet mic (DC removal, 80 Hz high-pass, gain to -20 dBFS, soft limiter).
+    condition_audio: true
+    # prompt = vocabulary glossary as Whisper initial_prompt (dishes, artists, rooms, "Torva"); hotwords; off.
+    prompt_mode: prompt
+    # Longer is worse: 300 characters made distil-small.en loop (119% WER offline); 120 helped. Hard cap 200.
+    prompt_chars: 120
+    # Rewrite transcript spans that sound like a known name ("pet dye" -> "pad thai") when the sentence has context.
+    correct_vocab: true
+    no_speech_threshold: 0.6
+    log_prob_threshold: -1.0
+  tts: {}
+    # Kokoro-82M ONNX on the CPU; the model files are fetched into data/models/kokoro (python -m server.fetch_models).
+    # Voice and speed: .env (KOKORO_VOICE, KOKORO_SPEED). Piper is an optional fallback.
+
+logging:
+  # Every request, tool call and reply is logged (data/interactions.jsonl) and shown at /report.
+  # keep_audio: true also keeps a recording of what was said for audio_days, so the report can play it back.
+  keep_audio: false
+  audio_days: 14
+
+wakeword:
+  # Second-stage check: Whisper must hear the phrase in the clip the acoustic model flagged.
+  verify:
+    enabled: true
+    delay_ms: 250
+    timeout_seconds: 4.0
+    # Acoustic scores at or above this skip the Whisper check (saves about 0.4 s). 0 = always verify.
+    # Choose it from the wake events in data/interactions.jsonl.
+    skip_above: 0.0
+    # true = also open the microphone on "strong score", "short mumble" and "second try" clips in which the name was not
+    # heard. Those are nearly all false alarms.
+    lenient: false
+  # Phrase and active_model are filled by walk-around enrollment (data/wakeword/active.json).
+  phrase: ""
+  active_model: ""
+  threshold: 0.5
+  data_dir: data/wakeword
+  enrollment_samples: 15
+  enrollment_min_samples: 5
+  noise_seconds: 3.0
+  frame_ms: 30
+  vad_aggressiveness: 2
+  min_speech_ms: 350
+  max_speech_ms: 2500
+  trailing_silence_ms: 450
+  # Training uses the GPU when >= 1.5 GB VRAM is free, otherwise CPU.
+  train_device: auto
+  auto_retrain_day: sunday
+  auto_retrain_time: "03:00"
+
+tools:
+  weather:
+    cache_seconds: 300
+  search:
+    # auto: Tavily when TAVILY_API_KEY is available (env or ~/.api_keys.env),
+    # then Wikimedia core API / DuckDuckGo fallback.
+    provider: auto
+    user_agent: "TorvaAssistant/2.0 (self-hosted)"
+  directions:
+    osrm_url: https://router.project-osrm.org
+    nominatim_url: https://nominatim.openstreetmap.org
+    user_agent: "TorvaSmartDisplay/2.0 (homelab)"
+  music:
+    # Which service "play X" uses when the request does not name one ("play X on Spotify" always wins).
+    provider: jellyfin
+    lyrics:
+      enabled: true
+      lrclib_url: https://lrclib.net
+    # Optional. Spotify Connect remote control (needs Premium): set client_id, then run `python -m server.spotify auth`.
+    spotify:
+      client_id: ""
+      # Part of a device name to prefer when nothing is playing, e.g. "Kitchen". A phone is preferred on phone turns.
+      device: ""
+  media_grabber:
+    # Where a downloaded song goes: .env MUSIC_DOWNLOAD_DIR (a folder Jellyfin watches), or JELLYFIN_SSH_TARGET plus
+    # JELLYFIN_MUSIC_DIR to copy it to another machine. The library and user are looked up when left out here.
+    default_playlist: Torva Downloads
+    ffmpeg_location: ""
+    index_poll_seconds: 1.0
+    index_timeout_seconds: 20.0
+  home:
+    # Home Assistant is discovered dynamically; no devices are baked in.
+    cache_seconds: 5
+  homelab:
+    # Machines to watch and Home Assistant sensors to show: .env HOMELAB_NODES and HOMELAB_SENSORS.
+    nodes: []
+    sensors: {}
+
+home_assistant:
+  registry_ttl_seconds: 60
+  # Optional exposure control. Absent = every Home Assistant entity is visible and controllable.
+  # When domains/areas/entities are set they form an allow-list (an entity passes if it matches ANY of
+  # them); deny (entity IDs, globs allowed) always wins. Hidden entities are never matched, listed,
+  # described to the LLM, read or switched, even by an explicit entity_id.
+  # expose:
+  #   domains: [light, fan]
+  #   areas: [Kitchen, Living Room]
+  #   entities: [switch.desk_fan_plug]
+  #   deny: [switch.desktop_pc, "lock.*"]
+  # Priority push alerts delivered to Echo Show. Enable after setting real entity IDs.
+  push_alerts:
+    - id: front_door_doorbell
+      enabled: false
+      entity_id: binary_sensor.front_door_doorbell
+      to_state: "on"
+      title: Front door
+      message: Someone is at the front door.
+      camera_entity: camera.front_door
+      cooldown_seconds: 60
+    - id: tablet_battery_low
+      enabled: false
+      entity_id: sensor.tablet_battery
+      below: 25
+      title: Tablet battery low
+      message: The tablet battery is below 25 percent.
+      cooldown_seconds: 300
+
+slideshow:
+  source: "nature"          # "nature" (default) | "immich" | "mixed"
+  nature_dir: "data/wallpapers/nature"
+  interval_seconds: 60
+  immich_album: "Nature"
+
+# Planner (re-plan) guardrail: a replanned call on these needs the user to name the device outright or say yes
+# to a spoken question first. Reads and the fast path are unaffected.
+safety:
+  confirm_domains: [lock, alarm_control_panel, script]
+  protected_entities: []    # .env PROTECTED_ENTITIES
+
+display:
+  width: 960
+  height: 480
+  idle_wallpaper_seconds: 90
+  wallpaper_rotate_seconds: 60
+
+# Nightly encrypted backup (server/backup.py). The archive holds .env, so it is never written without a key
+# (env TORVA_BACKUP_KEY or ~/.config/torva/backup.key from `python -m server.backup init-key`).
+# upload_command is an argv list run without a shell; {file} is the encrypted archive. Example:
+# ["rsync", "-q", "{file}", "user@nas:/backups/torva/"]
+backup:
+  enabled: false
+  time: "03:30"
+  dir: data/backups
+  keep: 14
+  upload_command: []
+
+data:
+  data_dir: data
+  timers_db: data/timers.db
+  lists_db: data/lists.db
+  memory_db: data/memory.db

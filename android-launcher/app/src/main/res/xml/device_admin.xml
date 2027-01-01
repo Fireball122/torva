@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The device owner calls Torva uses need no extra policies. -->
+<device-admin>
+    <uses-policies />
+</device-admin>

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <title>Torva</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23000000'/%3E%3Cellipse cx='23' cy='32' rx='9' ry='14' fill='%237CC4FA'/%3E%3Cellipse cx='41' cy='32' rx='9' ry='14' fill='%237CC4FA'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css?v=6a49f952" />
+  <link rel="stylesheet" href="/static/views.css?v=6a49f952" />
+  <link rel="stylesheet" href="/static/shell.css?v=6a49f952" />
+</head>
+<body>
+  <div id="viewport">
+    <main id="stage" class="stage" data-screen="960x480" aria-label="Torva smart display">
+      <canvas id="eye-canvas" class="eye-canvas" aria-hidden="true"></canvas>
+
+      <!-- Full-bleed ambient slideshow (above eyes, below top chrome / mic) -->
+      <div id="slideshow-overlay" class="slideshow-overlay hidden" aria-hidden="true">
+        <img id="slide-img-a" class="slide-img" alt="" draggable="false" />
+        <img id="slide-img-b" class="slide-img" alt="" draggable="false" />
+        <div class="slideshow-scrim" aria-hidden="true"></div>
+        <div id="slideshow-caption" class="slideshow-caption"></div>
+      </div>
+
+
+      <div id="ambient-overlay" class="ambient-overlay hidden" aria-hidden="true">
+        <img id="ambient-img-a" class="ambient-img" alt="" draggable="false" />
+        <img id="ambient-img-b" class="ambient-img" alt="" draggable="false" />
+        <div class="ambient-scrim" aria-hidden="true"></div>
+        <div class="ambient-center">
+          <div class="ambient-time-row">
+            <span id="ambient-clock" class="ambient-clock">7:42</span>
+            <span id="ambient-ampm" class="ambient-ampm">PM</span>
+          </div>
+          <div id="ambient-date" class="ambient-date">WEDNESDAY · NOV 18</div>
+          <div id="ambient-weather" class="ambient-weather"></div>
+          <div id="ambient-glance" class="ambient-glance"></div>
+        </div>
+      </div>
+      <!-- Offline: a quiet strip while the server socket is down; clears itself on reconnect. -->
+      <div id="offline-banner" class="offline-banner hidden" role="status" aria-live="polite">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.4a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01M3 3l18 18"/></svg>
+        <span id="offline-banner-text">Offline. Reconnecting to Torva</span>
+      </div>
+
+      <!-- Home: clock, date, weather and what is coming up. While a card is open only the clock stays. -->
+      <header id="top-chrome" class="top-chrome">
+        <div class="clock-row">
+          <span id="clock" class="clock">7:42</span>
+          <span id="ampm" class="ampm">PM</span>
+        </div>
+        <div class="date-row">
+          <span id="date" class="date"></span>
+          <span id="chrome-weather" class="chrome-weather"></span>
+        </div>
+        <div id="chrome-glance" class="chrome-glance" aria-live="off"></div>
+      </header>
+      <div id="idle-tip" class="idle-tip" aria-hidden="true"></div>
+
+      <!-- Only on screen while the microphone is off; a working microphone needs no label. The switch is in the menu. -->
+      <button id="mic-state" class="mic-state" type="button" data-state="on" aria-pressed="false" aria-label="Microphone on. Tap to mute.">
+        <span class="mic-state-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/><path class="mic-slash" d="M4 4l16 16"/></svg></span>
+        <span id="mic-state-label" class="mic-state-label">Mic on</span>
+      </button>
+
+      <!-- Only on screen while Torva is listening, thinking or speaking. To talk: say the name, or tap the screen. -->
+      <button id="mic-btn" class="btn mic-btn" type="button">
+        <span id="mic-btn-label">Stop</span>
+      </button>
+      <!-- Beside Stop when a voice started this: one tap teaches Torva it was not being spoken to. -->
+      <button id="not-me-btn" class="btn plain not-me-btn" type="button">Not for you</button>
+      <div id="listening-glow" class="listening-glow" aria-hidden="true"></div>
+
+      <!-- Unified split-stage response column: conversational header + rich card -->
+      <section id="response-column" class="response-column" aria-label="Torva response">
+        <div id="conversation-header" class="conversation-header" aria-live="polite">
+          <div id="turn-state" class="turn-state hidden"></div>
+          <div id="conversation-prompt" class="conversation-prompt"></div>
+          <div id="conversation-reply" class="conversation-reply"></div>
+          <div id="agent-progress" class="agent-progress hidden" aria-live="polite">
+            <span class="agent-progress-dot" aria-hidden="true"></span>
+            <span id="agent-progress-text" class="agent-progress-text"></span>
+          </div>
+        </div>
+        <section id="card-panel" class="card-panel hidden" aria-live="polite">
+          <div class="card-header">
+            <div class="card-headings">
+              <h2 id="card-title" class="card-title"></h2>
+            </div>
+            <div class="card-header-actions">
+              <button id="card-close" class="btn round" type="button" aria-label="Close and go home"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
+          </div>
+          <div id="card-body" class="card-body" tabindex="-1"></div>
+        </section>
+      </section>
+
+      <!-- Menu: hidden until asked for (swipe down, or "open the menu"). Opens on the few things people change. -->
+      <div id="menu-scrim" class="scrim hidden"></div>
+      <aside id="menu-drawer" class="menu-drawer hidden" aria-label="Menu">
+        <button id="menu-back" class="btn round menu-back hidden" type="button" aria-label="Back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h2 id="menu-title" class="menu-title"></h2>
+        <button id="menu-close" class="btn round menu-close" type="button" aria-label="Close menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+
+        <section class="menu-pane active" data-pane="controls">
+          <div class="slider-row">
+            <span>Volume</span>
+            <input id="volume-slider" type="range" min="0" max="100" value="80" aria-label="Volume" />
+            <span id="volume-value" class="value">80</span>
+          </div>
+          <div class="slider-row">
+            <span>Dim</span>
+            <input id="dim-slider" type="range" min="0" max="85" value="0" aria-label="Dim the screen" />
+            <span id="dim-value" class="value">0%</span>
+          </div>
+          <div class="choice-row">
+            <button id="btn-mic" class="btn" type="button">Mute microphone</button>
+            <button id="btn-mute" class="btn" type="button">Mute speaker</button>
+            <button id="btn-sleep" class="btn" type="button">Turn screen off</button>
+          </div>
+          <button class="menu-row" type="button" data-open-pane="apps">Apps</button>
+          <button class="menu-row" type="button" data-open-pane="settings">Settings</button>
+        </section>
+
+        <section class="menu-pane" data-pane="apps">
+          <div id="app-grid" class="app-grid">
+            <button class="app-btn" type="button" data-card="weather"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.4M12 19.1v2.4M4.4 4.4l1.7 1.7M17.9 17.9l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.4 19.6l1.7-1.7M17.9 6.1l1.7-1.7"/></svg><span>Weather</span></button>
+            <button class="app-btn" type="button" data-card="timer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.6 1.6M9.5 2.8h5M18.7 5.3l1.5-1.5"/></svg><span>Timers</span></button>
+            <button class="app-btn" type="button" data-card="music"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><span>Music</span></button>
+            <button class="app-btn" type="button" data-card="lists"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11M4 6.5l1.2 1.2L7 5.7M4 12l1.2 1.2L7 11.2M4 17.5l1.2 1.2L7 16.7"/></svg><span>Lists</span></button>
+            <button class="app-btn" type="button" data-card="news"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="13.5" height="14.5" rx="2"/><path d="M17 9h1.5a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H15M7 9h6.5M7 12.5h6.5M7 16h4"/></svg><span>News</span></button>
+            <button class="app-btn" type="button" data-card="sounds"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c2-2.4 4-2.4 6 0s4 2.4 6 0 4-2.4 6 0M3 15c2-2.4 4-2.4 6 0s4 2.4 6 0 4-2.4 6 0"/></svg><span>Sounds</span></button>
+            <button class="app-btn" type="button" data-card="stopwatch"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.8h4M12 2.8V6"/></svg><span>Stopwatch</span></button>
+            <button class="app-btn" type="button" data-card="recipe"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v7a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 17v-7Z"/><path d="M8.5 10V7.5M12 10V6.8M15.5 10V7.5M3 10h18"/></svg><span>Recipes</span></button>
+            <button class="app-btn" type="button" data-card="calendar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
+            <button class="app-btn" type="button" data-card="home"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9.5h11V10"/><path d="M10 19.5v-5h4v5"/></svg><span>Home</span></button>
+            <button class="app-btn" type="button" data-card="servers"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="6.5" rx="2"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="2"/><path d="M7.5 7.2h.01M7.5 16.8h.01M12 7.2h5M12 16.8h5"/></svg><span>Servers</span></button>
+            <button class="app-btn" type="button" data-card="briefing"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17.5h16M6.5 17.5a5.5 5.5 0 0 1 11 0M12 4.5v3M4.2 9.7l1.9 1.6M19.8 9.7l-1.9 1.6M8 21h8"/></svg><span>My day</span></button>
+            <button class="app-btn" type="button" data-card="slideshow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.3" cy="10" r="1.5"/><path d="M21 15.5l-4.6-4.2L8.5 19"/></svg><span>Photos</span></button>
+            <button class="app-btn" type="button" data-card="camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.2"/><path d="M8.5 6L10 4h4l1.5 2"/></svg><span>Camera</span></button>
+            <button class="app-btn" type="button" data-card="directions"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.5-5.7 6.5-11A6.5 6.5 0 0 0 5.5 10c0 5.3 6.5 11 6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg><span>Maps</span></button>
+          </div>
+        </section>
+
+        <section class="menu-pane" data-pane="settings">
+          <button class="menu-row" type="button" data-open-pane="look">Screen</button>
+          <button class="menu-row" type="button" data-open-pane="voice">Voice</button>
+          <button class="menu-row" type="button" data-open-pane="routines">Routines</button>
+          <button id="phone-row" class="menu-row hidden" type="button" data-open-pane="phone">Phone</button>
+          <button class="menu-row" type="button" data-open-pane="system">About</button>
+        </section>
+
+        <section class="menu-pane" data-pane="phone">
+          <p class="routine-note">Car mode</p>
+          <div class="choice-row">
+            <button class="btn" type="button" data-car-mode="auto">Auto</button>
+            <button class="btn" type="button" data-car-mode="on">On</button>
+            <button class="btn" type="button" data-car-mode="off">Off</button>
+          </div>
+          <button class="menu-row" type="button" data-allow="overlay">Maps in the background</button>
+          <button class="menu-row" type="button" data-allow="battery">Listen with screen off</button>
+          <button class="menu-row" type="button" data-allow="app">App permissions</button>
+        </section>
+
+        <section class="menu-pane" data-pane="routines">
+          <div class="choice-row">
+            <button class="btn" type="button" data-routine="morning">Good morning</button>
+            <button class="btn" type="button" data-routine="home">I'm home</button>
+            <button class="btn" type="button" data-routine="away">Away</button>
+            <button class="btn" type="button" data-routine="focus">Focus, 25 min</button>
+            <button class="btn" type="button" data-routine="movie">Movie night</button>
+            <button class="btn" type="button" data-routine="night">Good night</button>
+          </div>
+          <div id="own-routines"></div>
+        </section>
+
+        <section class="menu-pane" data-pane="look">
+          <label class="toggle-row" for="timers-full-toggle">
+            <span class="toggle-copy"><strong>Timers fill the screen</strong></span>
+            <input id="timers-full-toggle" type="checkbox" checked />
+            <span class="toggle-pill" aria-hidden="true"></span>
+          </label>
+          <label class="toggle-row" for="auto-brightness-toggle">
+            <span class="toggle-copy"><strong>Match the room's light</strong></span>
+            <input id="auto-brightness-toggle" type="checkbox" />
+            <span class="toggle-pill" aria-hidden="true"></span>
+          </label>
+          <label class="toggle-row" for="tips-toggle">
+            <span class="toggle-copy"><strong>Suggestions</strong></span>
+            <input id="tips-toggle" type="checkbox" />
+            <span class="toggle-pill" aria-hidden="true"></span>
+          </label>
+          <button class="menu-row" type="button" data-open-pane="colour">Colour</button>
+          <button class="menu-row" type="button" data-open-pane="photos">Photos</button>
+        </section>
+
+        <section class="menu-pane" data-pane="colour">
+          <div id="theme-swatches" class="theme-swatches" role="radiogroup" aria-label="Theme colour"></div>
+        </section>
+
+        <section class="menu-pane" data-pane="photos">
+          <button class="menu-row" type="button" data-photos="nature">Nature</button>
+          <button class="menu-row" type="button" data-photos="immich">My photos</button>
+          <button class="menu-row" type="button" data-photos="mixed">Both</button>
+        </section>
+
+        <section class="menu-pane" data-pane="voice">
+          <div class="choice-row" id="persona-grid">
+            <button class="btn" type="button" data-persona="straight">Straight</button>
+            <button class="btn" type="button" data-persona="relaxed">Relaxed</button>
+            <button class="btn" type="button" data-persona="wild">Wild</button>
+          </div>
+          <a id="btn-wake-lab" class="menu-row" href="/wakelab">Teach it my voice</a>
+          <button id="btn-open-enrollment" class="menu-row go" type="button">Change its name</button>
+          <a class="menu-row" href="/personas">Edit personalities</a>
+          <button id="btn-wrong-wake" class="menu-row" type="button">That last wake was a mistake</button>
+        </section>
+
+        <section class="menu-pane" data-pane="system">
+          <form id="drawer-ask-form" class="ask-row" autocomplete="off">
+            <input id="drawer-ask-input" class="field" type="text" name="text" placeholder="Type a question" aria-label="Type a question" />
+            <button class="btn" type="submit">Ask</button>
+          </form>
+          <div class="facts">
+            <span>Answers to</span><span><span id="drawer-wake-phrase">Torva</span></span>
+            <span>Server</span><span><span id="drawer-link">connecting</span>, <span id="drawer-server"></span></span>
+            <span>Wi-Fi</span><span id="drawer-wifi" class="value"></span>
+            <span>Connection</span><span id="drawer-drops" class="value wrap"></span>
+            <span>Microphones</span><span id="drawer-mic" class="value"></span>
+            <span>Camera</span><span id="drawer-camera-cover" class="value"></span>
+            <span>Device</span><span id="drawer-device" class="value"></span>
+          </div>
+          <a id="btn-report" class="menu-row" href="/report">How it has been doing</a>
+        </section>
+      </aside>
+
+      <!-- Teaching a new wake word: choose it, a moment of quiet, say it around the room, done -->
+      <section id="enrollment-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="New wake word">
+        <button id="enroll-close" class="btn round modal-close" type="button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <div class="modal-card">
+          <div id="enroll-step-setup" class="enroll-step">
+            <h2>What should it answer to?</h2>
+            <p class="modal-lead">Two or three syllables work best. You will say it a few times from around the room, which takes about two minutes</p>
+            <input id="enroll-phrase" class="field" type="text" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Torva" aria-label="Wake word" />
+            <div id="enroll-setup-error" class="inline-error hidden"></div>
+            <div class="modal-actions">
+              <button id="enroll-begin" class="btn primary" type="button">Start</button>
+              <button id="enroll-cancel" class="btn plain" type="button">Cancel</button>
+            </div>
+          </div>
+          <div id="enroll-step-noise" class="enroll-step hidden">
+            <h2 id="enroll-noise-title">Quiet for a moment</h2>
+            <p class="modal-lead" id="enroll-noise-sub">It is learning what the room sounds like when nobody talks</p>
+            <div id="enroll-noise-count" class="enroll-count">3</div>
+            <div class="modal-actions">
+              <button id="enroll-skip-noise" class="btn" type="button">Skip</button>
+              <button id="enroll-cancel-noise" class="btn plain" type="button">Cancel</button>
+            </div>
+          </div>
+          <div id="enroll-step-collect" class="enroll-step hidden">
+            <h2 id="enroll-say-state">Say</h2>
+            <div id="enroll-saying" class="say-phrase"></div>
+            <div id="enroll-where-prompt" class="say-where"></div>
+            <div class="level-meter"><span id="enroll-level-fill"></span></div>
+            <div class="enroll-foot"><span><strong id="enroll-count">0</strong> of 15</span><span id="enroll-status-line"></span><span>Heard <strong id="enroll-last-transcript"></strong></span></div>
+            <div class="modal-actions">
+              <button id="enroll-finish-early" class="btn primary" type="button">Finish</button>
+              <button id="enroll-cancel-collect" class="btn plain" type="button">Cancel</button>
+            </div>
+          </div>
+          <div id="enroll-step-train" class="enroll-step hidden">
+            <h2 id="enroll-train-state">Learning</h2>
+            <p class="modal-lead" id="enroll-train-detail">About a minute</p>
+            <div class="train-bar"><div id="enroll-train-bar-fill"></div></div>
+          </div>
+          <div id="enroll-step-done" class="enroll-step hidden">
+            <h2 id="enroll-done-title">Done</h2>
+            <p class="modal-lead" id="enroll-done-lead">Try it from across the room</p>
+            <div class="result-grid" id="enroll-result-grid"></div>
+            <div class="modal-actions"><button id="enroll-done-close" class="btn primary" type="button">Close</button></div>
+          </div>
+          <div id="enroll-step-error" class="enroll-step hidden">
+            <h2>That did not work</h2>
+            <p class="modal-lead" id="enroll-error-text"></p>
+            <div class="modal-actions">
+              <button id="enroll-error-retry" class="btn primary" type="button">Try again</button>
+              <button id="enroll-error-close" class="btn plain" type="button">Close</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Timer, alarm or reminder going off: fills the screen until someone answers it -->
+      <div id="fired-banner" class="fired-banner hidden" role="alert">
+        <div class="fired-copy">
+          <strong id="fired-title">Timer done</strong>
+          <span id="fired-sub"></span>
+        </div>
+        <div class="fired-actions">
+          <button id="fired-snooze" class="btn" type="button">Snooze 5 minutes</button>
+          <button id="fired-dismiss" class="btn primary" type="button">Stop</button>
+        </div>
+      </div>
+
+      <div id="volume-hud" class="volume-hud hidden" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path d="M15.6 9.2a4 4 0 0 1 0 5.6M18.1 6.7a7.5 7.5 0 0 1 0 10.6"/></svg>
+        <div class="volume-hud-bar"><span id="volume-hud-fill"></span></div>
+        <span id="volume-hud-value" class="value">80%</span>
+      </div>
+      <div id="toast" class="toast hidden" role="status"></div>
+      <div id="dim-overlay" class="dim-overlay" aria-hidden="true"></div>
+    </main>
+  </div>
+
+  <script src="/static/compat.js?v=6a49f952"></script>
+  <script src="/static/theme.js?v=6a49f952"></script>
+  <script src="/static/eyes.js?v=6a49f952"></script>
+  <script src="/static/cards.js?v=6a49f952"></script>
+  <script src="/static/player.js?v=6a49f952"></script>
+  <script>
+    (function () {
+      var isDemo = new URLSearchParams(location.search).get("demo") === "1";
+      function loadScript(src) {
+        return new Promise(function (resolve) {
+          var s = document.createElement("script");
+          s.src = src;
+          s.async = false;
+          s.onload = resolve;
+          s.onerror = resolve;
+          document.body.appendChild(s);
+        });
+      }
+      if (isDemo) {
+        var link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = "/static/demo.css?v=6a49f952";
+        document.head.appendChild(link);
+        loadScript("/static/demo-data.js?v=6a49f952")
+          .then(function () { return loadScript("/static/demo.js?v=6a49f952"); })
+          .then(function () { return loadScript("/static/app.js?v=6a49f952"); });
+      } else {
+        loadScript("/static/app.js?v=6a49f952");
+      }
+    })();
+  </script>
+</body>
+</html>

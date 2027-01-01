@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" width="960" height="480">
+  <rect width="960" height="480" fill="#283134"/>
+  <path d="M0 160 C 260 110, 520 220, 960 140 L 960 480 L 0 480 Z" fill="#334042"/>
+  <path d="M0 245 C 280 285, 620 190, 960 250 L 960 480 L 0 480 Z" fill="#3F4E4F" opacity="0.82"/>
+  <path d="M0 335 C 240 310, 680 390, 960 320 L 960 480 L 0 480 Z" fill="#A27B5C" opacity="0.22"/>
+  <path d="M0 390 C 320 365, 640 420, 960 385 L 960 480 L 0 480 Z" fill="#21292C"/>
+</svg>

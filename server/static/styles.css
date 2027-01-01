@@ -1,0 +1,266 @@
+/* ==========================================================================
+   Torva design system: tokens, base controls, and the layers under the interface.
+
+   Product    the household's own voice display. No ads, nothing asking for attention.
+   Character  calm, warm, a little wry.
+   World      a wall in a lived-in home, window light by day and a lamp at night: warm off-white on black.
+   Moments    the eyes; then whatever was asked for (the sky, a record sleeve, a countdown).
+   Signature  the pair of eyes. They are the face, and also the loading and empty state (.pair).
+
+   Rules, checked by server/tests/test_design_system.py:
+   seven text sizes, two weights, three text colours, one accent, two radii, a 4px grid.
+   ========================================================================== */
+@font-face {
+  font-family: "Figtree"; /* SIL Open Font License, fonts/OFL.txt. The Echo has neither Inter nor Roboto. */
+  src: url("fonts/figtree.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: block;
+}
+
+:root {
+  /* surfaces */
+  --bg: #000000;
+  --s1: #161513;
+  --s2: #22201D;
+  --s3: #302D29;
+  --line: rgba(243, 240, 234, 0.12);
+  /* text */
+  --text: #F3F0EA;
+  --text-2: #B5AFA5;
+  --text-3: #9C958A;
+  --ink: #171512; /* text on a light or accent surface */
+  /* accent: theme.js replaces these when another colour is chosen */
+  --accent: #7CC4FA;
+  --accent-bright: #A9DCFF;
+  --accent-deep: #5FAFF5;
+  --accent-rgb: 124, 196, 250;
+  --accent-bright-rgb: 169, 220, 255;
+  --accent-deep-rgb: 95, 175, 245;
+  --alt: #F7B28B;
+  --alt-rgb: 247, 178, 139;
+  /* meaning */
+  --danger: #EB7466;
+  --warn: #E8B657;
+  --ok: #86C594;
+  /* type */
+  --font: "Figtree", system-ui, sans-serif;
+  --t1: 18px;
+  --t2: 22px;
+  --t3: 28px;
+  --t4: 36px;
+  --t5: 48px;
+  --t6: 88px;
+  --t7: 144px;
+  --regular: 500;
+  --strong: 600;
+  /* shape and space */
+  --r1: 16px;
+  --r2: 24px;
+  --edge: 40px;
+  --tap: 64px;
+  /* motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --quick: 160ms;
+  --slow: 240ms;
+  /* read by app.js */
+  --gesture-edge: 56px;
+  --gesture-travel: 64px;
+  --gesture-slop: 8px;
+  --card-load-timeout: 9000;
+}
+
+* { box-sizing: border-box; }
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--regular);
+  line-height: 1.3;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden],
+.hidden { display: none !important; }
+h2,
+h3,
+p,
+ul { margin: 0; padding: 0; font-weight: inherit; list-style: none; }
+button,
+input,
+select,
+a { font: inherit; color: inherit; text-decoration: none; }
+button { border: 0; padding: 0; background: none; text-align: inherit; cursor: pointer; }
+button:active,
+a:active { opacity: 0.7; }
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible { outline: 3px solid var(--accent-bright); outline-offset: 4px; }
+
+/* One icon set, one size, one stroke. */
+.icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Buttons: quiet by default. A screen has at most one .primary. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--tap);
+  padding: 0 28px;
+  border-radius: var(--r1);
+  background: var(--s2);
+  font-size: var(--t2);
+  font-weight: var(--strong);
+  white-space: nowrap;
+}
+.btn.primary { background: var(--text); color: var(--ink); }
+.btn.round { width: var(--tap); padding: 0; border-radius: 50%; }
+.btn.plain { background: none; color: var(--text-2); }
+
+.field {
+  width: 100%;
+  min-width: 0;
+  height: var(--tap);
+  padding: 0 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--s1);
+  -webkit-appearance: none;
+  appearance: none;
+  user-select: text;
+}
+.field::placeholder { color: var(--text-3); }
+
+/* The signature: Torva's eyes, awake, thinking or asleep. */
+.pair { display: flex; align-items: center; justify-content: center; gap: 32px; height: 92px; }
+.pair i { width: 64px; height: 92px; border-radius: 30px; background: var(--accent); }
+.pair.asleep i { height: 12px; border-radius: 6px; background: var(--text-3); }
+.pair.busy i { animation: pairBlink 3200ms var(--ease) infinite; }
+@keyframes pairBlink {
+  0%, 84%, 100% { transform: scaleY(1); }
+  92% { transform: scaleY(0.12); }
+}
+
+/* ------------------------------------------------------------------- stage */
+#viewport { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: var(--bg); }
+.stage {
+  --stage-w: 960px;
+  --stage-h: 480px;
+  position: relative;
+  width: var(--stage-w);
+  height: var(--stage-h);
+  overflow: hidden;
+  background: var(--bg);
+}
+.stage.portrait { --stage-w: 480px; --stage-h: 960px; --edge: 28px; }
+.eye-canvas { position: absolute; top: 0; left: 0; z-index: 2; display: block; width: var(--stage-w); height: var(--stage-h); }
+.stage.ambient-idle .eye-canvas,
+.stage.night-idle .eye-canvas,
+.stage.view-mode .eye-canvas { display: none; }
+.dim-overlay { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 97; background: #000; opacity: 0; pointer-events: none; transition: opacity var(--slow) ease-out; }
+
+/* ------------------------------------------------- photos, idle and slideshow */
+.slideshow-overlay,
+.ambient-overlay { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 18; overflow: hidden; background: #000; }
+.slide-img,
+.ambient-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1800ms ease-in-out;
+}
+.slide-img.active,
+.ambient-img.active { opacity: 1; }
+.slide-img.ken,
+.ambient-img.ken { animation: drift 70s linear forwards; }
+@keyframes drift {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+.slideshow-scrim,
+.ambient-scrim {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3; /* a photo fading in is raised to 2 */
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.84), rgba(0, 0, 0, 0.56) 40%, rgba(0, 0, 0, 0.08) 80%);
+}
+.slideshow-scrim { background: linear-gradient(to top, rgba(0, 0, 0, 0.64), rgba(0, 0, 0, 0) 32%); }
+.slideshow-caption { position: absolute; left: var(--edge); right: var(--edge); bottom: 28px; z-index: 4; font-size: var(--t2); color: var(--text); }
+
+/* ------------------------------------------------------------------- video */
+.video-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9000; background: #000; }
+.video-overlay video { width: 100%; height: 100%; object-fit: cover; }
+.video-overlay[data-fit="contain"] video { object-fit: contain; }
+.video-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 64px 32px 28px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.84), rgba(0, 0, 0, 0));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--slow) ease-out;
+}
+.video-hud[data-visible="1"] { opacity: 1; pointer-events: auto; }
+.video-title { margin-bottom: 16px; font-size: var(--t3); }
+.video-controls { display: flex; align-items: center; gap: 16px; }
+.video-btn { display: flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); border-radius: 50%; background: rgba(48, 45, 41, 0.88); }
+.video-btn-main { background: var(--text); color: var(--ink); }
+.video-btn svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.video-btn:last-child { margin-left: auto; }
+.video-progress { height: 4px; margin-top: 20px; border-radius: 2px; overflow: hidden; background: rgba(243, 240, 234, 0.24); }
+.video-progress span { display: block; height: 100%; background: var(--text); transform-origin: left; transform: scaleX(0); }
+
+/* -------------------------------------------------- teaching a new wake word */
+.modal { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 80; background: #000; }
+.modal-card { height: 100%; padding: 36px var(--edge) 28px; }
+.modal-close { position: absolute; right: 28px; top: 24px; }
+.enroll-step { display: flex; flex-direction: column; height: 100%; }
+.enroll-step h2 { max-width: 760px; font-size: var(--t4); line-height: 1.2; }
+.modal-lead { max-width: 760px; margin-top: 12px; color: var(--text-2); }
+.modal-actions { display: flex; gap: 12px; margin-top: auto; }
+.enroll-step .field { max-width: 480px; margin-top: 28px; font-size: var(--t3); }
+.inline-error { margin-top: 12px; color: var(--danger); }
+.enroll-count { margin-top: 28px; font-size: var(--t7); line-height: 1; font-variant-numeric: tabular-nums; }
+.say-phrase { margin-top: 28px; font-size: var(--t6); line-height: 1.05; letter-spacing: -0.02em; text-transform: capitalize; }
+.say-where { margin-top: 16px; font-size: var(--t3); color: var(--text-2); }
+.enroll-foot { display: flex; align-items: baseline; gap: 28px; margin-top: 20px; color: var(--text-2); }
+.enroll-foot strong { color: var(--text); font-weight: var(--strong); font-variant-numeric: tabular-nums; }
+.level-meter,
+.train-bar { height: 8px; margin-top: 20px; border-radius: 4px; overflow: hidden; background: var(--s2); }
+.level-meter span,
+.train-bar div { display: block; width: 0; height: 100%; background: var(--accent); }
+.result-grid { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 8px 48px; margin-top: 28px; color: var(--text-2); }
+.result-grid strong { display: block; color: var(--text); font-weight: var(--strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pair.busy i,
+  .slide-img.ken,
+  .ambient-img.ken { animation: none; }
+}
