@@ -351,6 +351,17 @@ def test_spotify_search_term(query: str, kind: str, term: str) -> None:
 
 # -- directions --
 
+def test_route_map_labels_point_inward_from_both_edges() -> None:
+    from server.tools import directions
+
+    svg = directions._build_map_svg(
+        [[-104.99, 39.74], [-105.22, 39.76]], (39.74, -104.99), (39.76, -105.22), "Denver, CO", "Golden, CO"
+    )
+    assert '<text x="391.0" y="' in svg and 'text-anchor="end">Denver, CO</text>' in svg
+    assert '<text x="29.0" y="' in svg and 'fill="#DCD7C9">Golden, CO</text>' in svg
+    assert 'text-anchor="end" fill="#DCD7C9">Golden' not in svg
+
+
 @pytest.mark.asyncio
 async def test_directions_to_private_places_are_not_geocoded_to_random_addresses(monkeypatch: pytest.MonkeyPatch) -> None:
     from server.tools import directions

@@ -170,8 +170,14 @@ def _build_map_svg(
         y = round(pad + bb_h * i / 4, 1)
         grid_lines.append(f'<line x1="{pad-6}" y1="{y}" x2="{w-pad+6}" y2="{y}" />')
 
-    origin_label = html.escape(origin_label[:26])
-    dest_label = html.escape(dest_label[:26])
+    def label(x: float, y: float, text: str, extra: str = "") -> str:
+        # Endpoints sit at the padded edges, so the text has to run toward the centre or it is clipped.
+        left = x > w / 2
+        anchor = ' text-anchor="end"' if left else ""
+        return f'<text x="{x - 9 if left else x + 9}" y="{max(12, y)}"{anchor}{extra}>{html.escape(text[:26])}</text>'
+
+    origin_text = label(sx, sy - 7, origin_label)
+    dest_text = label(ex, ey - 15, dest_label, ' fill="#DCD7C9"')
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="Route map">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -192,8 +198,8 @@ def _build_map_svg(
   <circle cx="{ex}" cy="{ey}" r="7" fill="#8FD3F4" stroke="#0c1012" stroke-width="2.5"/>
   <circle cx="{ex}" cy="{ey}" r="13" fill="none" stroke="rgba(143,211,244,0.35)" stroke-width="1.5"/>
   <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="9" fill="#B6B1A6">
-    <text x="{sx + 9}" y="{sy - 7}">{origin_label}</text>
-    <text x="{max(8, ex - 8)}" y="{max(12, ey - 15)}" text-anchor="end" fill="#DCD7C9">{dest_label}</text>
+    {origin_text}
+    {dest_text}
   </g>
   <g transform="translate({w - 28} 22)" opacity="0.55">
     <circle r="10" fill="none" stroke="#8FD3F4" stroke-width="1"/>

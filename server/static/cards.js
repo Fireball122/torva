@@ -484,7 +484,7 @@
       title: card.destination,
       html: `<div class="route">
         <div class="route-time">${esc(card.duration || `${Math.round(Number(card.duration_minutes))} min`)}</div>
-        <p class="route-sub">${[card.distance || (hasNum(card.distance_miles) ? `${card.distance_miles} mi` : ""), card.eta ? `there by ${card.eta}` : "", `leave ${leaveByFor(card).toLowerCase() === "now" ? "now" : `at ${leaveByFor(card)}`}`].filter(Boolean).map(esc).join(", ")}</p>
+        <p class="route-sub">${[card.distance || (hasNum(card.distance_miles) ? `${card.distance_miles} mi` : ""), card.eta ? `there by ${card.eta}` : "", `leave ${leaveByFor(card).toLowerCase() === "now" ? "now" : `at ${leaveByFor(card)}`}`].filter(Boolean).map((part) => esc(part.replace(/ (?=[AP]M$)/, "\u00a0"))).join(", ")}</p>
         ${traffic ? `<p class="route-sub${Number(delta) > 2 ? " warn" : ""}">${esc(traffic)}</p>` : ""}
         ${canOpen ? `<button class="btn primary" type="button" data-action="open-maps" data-query="${esc(card.destination)}" data-lat="${esc(card.dest_lat)}" data-lon="${esc(card.dest_lon)}" data-mode="${{ walking: "w", cycling: "b" }[card.mode] || "d"}">Open in Maps</button>` : ""}
         ${card.map_svg ? `<div class="route-map">${decorateMapSvg(card.map_svg)}</div>` : ""}
